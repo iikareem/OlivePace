@@ -1,0 +1,195 @@
+@import "tailwindcss" source("../");
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
+  --color-canvas: light-dark(#f5f8f7, #101816);
+  --color-surface: light-dark(#fff, #1b2522);
+  --color-ink: light-dark(#172822, #edf6f2);
+  --color-secondary: light-dark(#52665e, #b4c8bf);
+  --color-primary: light-dark(#086b5b, #90e4cd);
+  --color-on-primary: light-dark(#fff, #10392f);
+  --color-inactive: light-dark(#416f61, #87bfaf);
+  --color-line: light-dark(#d5ded9, #394944);
+  --color-tint: light-dark(#eaf0ed, #13201c);
+  --color-sky: light-dark(#f9e7c5, #05252a);
+  --color-tagline: light-dark(#1e3d30, #fff5da);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+    --grove: url("/grove-morning.webp");
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --grove: url("/grove-evening.webp");
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root[data-theme="system"] {
+      --grove: url("/grove-evening.webp");
+    }
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 3px;
+  }
+
+  :lang(ar) {
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+  }
+
+  h1:lang(en) {
+    letter-spacing: -0.04em;
+  }
+}
+
+.shell {
+  width: min(100%, 45rem);
+  margin-inline: auto;
+  padding: 1rem clamp(0.75rem, 10vw - 1.25rem, 2rem) 2rem;
+}
+
+.wordmark {
+  font-size: clamp(1rem, 5.25vw, 1.5rem);
+  letter-spacing: -0.045em;
+}
+
+.wordmark img {
+  width: clamp(1.5rem, 7.5vw, 2.375rem);
+}
+
+.sign-in-layout {
+  display: grid;
+  gap: 2rem;
+  margin-block-start: 1rem;
+}
+
+.grove {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  inline-size: 100%;
+  aspect-ratio: 1.5;
+  max-block-size: 25rem;
+  border-radius: 1.375rem;
+  background-color: var(--color-sky);
+  box-shadow: 0 8px 28px rgb(19 49 39 / 5%);
+}
+
+.grove::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--grove) center 40% / cover no-repeat;
+  border-radius: inherit;
+}
+
+.grove:dir(rtl)::before {
+  transform: scaleX(-1);
+}
+
+.tagline {
+  padding-block-start: 8cqi;
+  padding-inline: 7cqi;
+  color: var(--color-tagline);
+  font: 8cqi/1.05 Georgia, "Times New Roman", serif;
+  letter-spacing: -0.045em;
+  /* Keep the letters readable over individual stars in the night sky. */
+  text-shadow: 0 0 2px var(--color-sky);
+}
+
+.tagline:lang(ar) {
+  font: 600 7.75cqi/1.25 "Segoe UI", Tahoma, Arial, sans-serif;
+  letter-spacing: normal;
+}
+
+.tagline:lang(ar) em {
+  font-style: normal;
+}
+
+.sign-in-panel {
+  width: min(100%, 24rem);
+  place-self: center;
+  padding-inline: 0.25rem;
+}
+
+input:checked + .theme-icon {
+  outline: 1px solid color-mix(in srgb, var(--color-primary) 75%, var(--color-surface));
+}
+
+@media (forced-colors: active) {
+  input:checked + .theme-icon {
+    outline: 2px solid Highlight;
+  }
+
+  button:disabled {
+    border: 1px solid GrayText;
+  }
+}
+
+@media (min-width: 56rem) {
+  .shell {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    width: min(100%, 96rem);
+    min-height: 100svh;
+    padding: clamp(1.5rem, 4vh, 3.5rem) clamp(2rem, 4vw, 4rem) clamp(2rem, 5vh, 4rem);
+  }
+
+  .sign-in-layout {
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    margin-block-start: clamp(1.5rem, 4vh, 3rem);
+    min-height: 33rem;
+    max-height: 56rem;
+  }
+
+  .grove {
+    aspect-ratio: auto;
+    max-block-size: none;
+  }
+
+  .grove::before {
+    background-position: center 32%;
+  }
+
+  .tagline {
+    padding-block-start: min(11cqi, 8vh);
+    padding-inline: 10cqi;
+    font-size: min(10.5cqi, 8.5vh);
+  }
+
+  .tagline:lang(ar) {
+    font-size: min(9cqi, 7.25vh);
+  }
+
+  .sign-in-panel {
+    width: min(84%, 25rem);
+    padding: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-icon {
+    transition: color 160ms, background-color 160ms, box-shadow 160ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+  }
+}
