@@ -1,0 +1,44 @@
+# Database blueprint
+
+This is a migration plan. Create only the tables needed by the current [milestone](ROADMAP.md). The server owns shared state. The device keeps a scoped cache and unacknowledged changes.
+
+## Ownership
+
+Use Supabase `auth.users.id` as the account identity. Each private table carries a required `user_id`. Use UUID record IDs, UTC `timestamptz` timestamps, a server-managed revision on mutable records and an optional deletion timestamp for synced entities. Keep the user's IANA time zone and the local date used for each check-in. Avoid reclassifying past days when the user travels.
+
+- Enable [row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security) and restrict grants before exposing tables. Authenticated readers see only `user_id = auth.uid()`. Apply ownership checks to both existing and new rows on writes. Deny anonymous access.
+- Enforce a unique pair `(user_id, id)` on referenced records. Include both columns in child foreign keys so a user cannot link their task to another account's goal.
+- Keep privileged mutations behind tightly scoped, authenticated database functions. Derive the actor from the session. Restrict execution, fix the search path and qualify relations if elevated privileges are needed.
+- Publish only required changes. Prefer owner-visible tombstone updates for sync. Clear user data and local caches on confirmed account deletion.
+
+## Tables by milestone
+
+| Phase | Relation | Important fields and constraints |
+| --- | --- | --- |
+| M1 | `profiles` | `user_id` primary key referencing Auth, display name, locale, time zone, theme, preferred home. Upsert once. |
+| M2 | `focus_profiles` | Name, mode, focus and break durations, round count, transition flags, alert and appearance preferences. One default per owner. |
+| M2 | `sessions` | Mode, phase, status, target seconds, round, settings snapshot, running-since time, accumulated active seconds, start, finish, note, optional rating, source. |
+| M2 | `session_intervals` | Session, sequence, started, ended, kind and optional task link added in M3. One open interval per session. |
+| M2 | `sync_operations` | Unique `(user_id, operation_id)`, entity ID, accepted revision and result reference for safe retries. |
+| M2 | `devices` | Installation ID, alert preference, last seen. Keep any push subscription private and revocable. |
+| M3 | `tasks` | Optional parent, title, state, priority, estimate, order, due time or date, recurrence template, occurrence date and completed time. |
+| M3 | `inbox_items` | Quick capture text, optional source session and converted task. Convert once. |
+| M4 | `habits` | Title, frequency, target days per week, schedule, rest days, start date, archived time. |
+| M4 | `habit_checkins` | Habit, local date, manual flag. Unique per owner, habit and day. |
+| M4 | `habit_sources` | Check-in and session. Unique pair. One day can have more than one contributing session. |
+| M4 | `goals` and `milestones` | Goal title, target date and status. Each milestone belongs to a goal and carries order and completion time. |
+| M4 | `task_habits` and `task_goals` | Unique owner-scoped links. Add an optional milestone reference consistent with its goal. |
+| M5 | `time_blocks` and `dashboard_layouts` | Start, end, optional task and zone. Layout stores ordered widget IDs and sizes per owner and viewport class. |
+| M6 | `reviews` | Week or month, local period start, reflection and next step. Compute metrics from underlying records. |
+| M7 | `reward_events` | Source, rule key, signed XP and coin deltas, timestamp and unique award reference. Server writes only. |
+| M7 | `inventory` and `garden_state` | Owned cosmetics, badge unlocks, garden placement, companion name, selected items and reward visibility. |
+
+## Invariants and acceptance tests
+
+1. **One live session.** A partial unique index on `sessions(user_id)` covers running, paused and awaiting-decision states, including breaks. Race two starts. Return the winner to both devices.
+2. **One result per operation.** In one transaction check ownership, detect replays, compare the expected revision, apply changes and record the result. Reject incompatible stale operations. Retry a finish and verify a single set of effects.
+3. **Accurate totals.** Disallow negative durations and overlapping intervals. Sum only focus intervals. Splits, including unassigned time, equal the session total. Preserve past allocations when a task is archived.
+4. **Recurrence and habits.** Enforce one generated occurrence per template and scheduled date. Manual plus automatic check-ins count once. Removing one source preserves check-ins with another source or a manual flag.
+5. **Progress.** Derive goal progress from completed milestones when present, otherwise from completed linked tasks. With neither, show manual status. Never double-count a task and its milestone.
+6. **Rewards.** Commit credits once per source and rule. Adjust for corrected history without duplicating rewards on undo or replay. Inactivity, pauses and rest days never cost XP.
+7. **Isolation.** With two test accounts, attempt cross-account reads, writes, links, realtime subscriptions and exports. Every attempt must reveal no other user's data. Test sign-out and subsequent login on a shared device.

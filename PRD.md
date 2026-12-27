@@ -1,0 +1,50 @@
+# Product requirements
+
+**Release 1 · Installable productivity app · Working title only**
+
+Help someone choose the next task, focus on it, and see progress toward a habit or goal without logging the same work twice. A person can use the app every day for free. A portfolio visitor gets the same product.
+
+[Build order](ROADMAP.md) · [Interface](DESIGN.md) · [Current handoff](PROGRESS.md)
+
+## The journey that must work
+
+1. Sign in on a laptop and a phone. Set a goal to publish a portfolio and a habit to work on it three days a week.
+2. Link “Write the project introduction” to both. Start a 25-minute Pomodoro on the laptop.
+3. Pause from the phone after 10 minutes. Take five minutes away. Both devices show 15 minutes left when active and connected.
+4. Finish the block and leave the task open. Save “Add the comparison image” as the next step.
+5. History shows 25 focused minutes, one habit day and one session. The goal counts the task only when the user marks it complete.
+
+## Release commitments
+
+| ID | What a user can do |
+| --- | --- |
+| A1 | Sign in with a six-digit email code or Google. The first verified sign-in creates the profile. Return to the same account with no password or separate sign-up form. |
+| A2 | Install on supported desktop and mobile browsers, work offline after sign-in, see sync status, recover after reopening, export data and delete the account. |
+| F1 | Choose Pomodoro, Stopwatch or Flowtime. Start immediately with or without a task. Save global defaults, activity profiles and one-session overrides. |
+| F2 | Pause, resume, adjust, switch tasks, skip breaks, extend, finish early or continue into overtime. Keep earned progress. Control the same session from another device. |
+| F3 | Queue tasks, capture distracting thoughts, choose alerts and save a next step or optional rating. Edit or manually log history and split time between tasks. |
+| P1 | Create, edit, reorder, reschedule and complete tasks with subtasks, priority, due dates, estimates and recurrence. See planned versus actual time. |
+| P2 | Track daily or weekly habits, selected days and rest days. Check in manually or via a linked session. Set goals, milestones, dates and linked tasks. |
+| D1 | Open Today by default or choose Focus as home. Show, hide, resize and reorder dashboard widgets. Schedule time blocks on a calendar. |
+| I1 | Inspect focus trends, heatmaps, task estimates, habit consistency and goal progress. Review a week or month and open the records behind a chart. |
+| G1 | Choose Off, Minimal (default) or Full rewards. Earn XP, levels, coins and badges. See personal records, optional challenges, a small Zen Garden and a companion. |
+| U1 | Use English or Egyptian Arabic, light or dark themes, a keyboard or touch. All primary workflows work in either reading direction. |
+
+## Focus rules
+
+| Mode | Behavior |
+| --- | --- |
+| Pomodoro | Default 25-minute focus, 5-minute short break and 15-minute long break after four completed rounds. Durations, round count and auto-start for each transition are configurable. |
+| Stopwatch | Count active time upward until the user finishes. No scheduled break. |
+| Flowtime | Count upward. On finish suggest an optional break. Initial rule to test is one minute per five active minutes, rounded up, capped at 20 minutes. |
+
+Profile settings override global defaults. A one-off change affects only the active session. Never penalize a pause, prompt for a reason or count a break as work. Auto-start is off by default. See [timing rules](ARCHITECTURE.md#one-session-across-devices).
+
+## Release boundaries
+
+- Require an account. A local cache supports offline work. Show pending changes until the server confirms them.
+- Target **$0 monthly operating cost** within provider limits. No required purchase, paid domain, app-store listing or paid AI service.
+- Keep rewards cosmetic and optional. No strict mode, forced breaks, public rankings, paid advantages, companion neglect or lost XP for inactivity.
+- Start with one garden and one nameable companion. Defer extensive collections, advanced animation, weather and seasonal environments.
+- Keep AI on the roadmap. Core reports use recorded facts. Any future AI feature needs explicit consent, useful evidence and a separate cost check. It cannot delay release.
+- Publish as an open-source portfolio project after the owner selects a license. Keep the app name and final artwork open until chosen.

@@ -1,0 +1,66 @@
+# Delivery roadmap
+
+**Start with M1.1.** Each checkbox is a separate assignment. Mark it complete only after its acceptance check passes. Record partial work and evidence in [Progress](PROGRESS.md). A preview is a test environment. Public launch is M8.
+
+[Requirements](PRD.md) · [Interface](DESIGN.md) · [Engineering](ARCHITECTURE.md) · [Schema](DATABASE.md)
+
+## M1 — Foundation and sign-in
+
+Covers A1 and the first U1 checks.
+
+- [ ] **M1.1 · Local shell.** Scaffold Next.js with TypeScript, Tailwind, npm and a lockfile. Preserve the specification files. Add a responsive sign-in view, local theme and language controls, and a protected Today route. Signed-out visitors return to sign-in. Keep both auth buttons clearly unavailable until connected. Add an environment example with placeholders, setup instructions and test scripts. Pass lint, type checking, unit tests, a production build and a browser smoke test of English and Arabic at phone and desktop sizes. No hosted account required.
+- [ ] **M1.2 · Verified identity.** Add Supabase Auth, the profile migration and ownership tests. Implement email code, resend, expiry, Google, persistent sessions and sign-out. Verify that both methods return the same verified test user to one profile.
+- [ ] **M1.3 · Preview and cost check.** Deploy an isolated preview. Test a non-team inbox and Google redirect on desktop and an installed phone app. Validate mail sender, auth redirects, hosting limits and a basic manifest, icons and offline shell. Record blockers explicitly.
+
+## M2 — Focus and synchronization
+
+Covers F1, F2, F3 and part of A2.
+
+- [ ] **M2.1** Implement the three timer modes with a fake clock. Test pause, resume, break cycles, early finish, overtime, target edits and reload at zero.
+- [ ] **M2.2** Persist sessions, intervals and operation IDs. Run one session on two devices. Pause on one, finish on the other, then retry. Expect one record with identical totals.
+- [ ] **M2.3** Add profiles, one-off overrides, timer appearance, sounds, shortcuts, optional alerts, compact view and history editing. Confirm denied notification permission leaves the timer usable.
+
+## M3 — Tasks and capture
+
+Covers P1 and the task interactions in F3.
+
+- [ ] **M3.1** Deliver task and subtask editing, recurrence, ordering, dates, priorities and estimates. Regenerate the same day twice without duplicates.
+- [ ] **M3.2** Connect the focus queue, quick capture, manual logging and split sessions. Switch tasks mid-session and reconcile the minute totals. Completing a session leaves an unfinished task open.
+
+## M4 — Habits and goals
+
+Covers P2.
+
+- [ ] **M4.1** Add habit schedules, rest days, manual and linked check-ins. Test two sessions plus one manual check-in on a single day and a week spanning a time-zone offset change.
+- [ ] **M4.2** Add goals, milestones and task links. Run the complete [portfolio journey](PRD.md#the-journey-that-must-work). Confirm a task can advance a habit before it advances a goal.
+
+## M5 — Today and planning
+
+Covers D1.
+
+- [ ] **M5.1** Ship Today, the Focus home preference and widget controls. Verify desktop and mobile layout preferences survive reopening without overwriting one another.
+- [ ] **M5.2** Add time blocking, calendar and mobile agenda. Test keyboard scheduling, overnight blocks and switching language mid-session.
+
+## M6 — Reports
+
+Covers I1.
+
+- [ ] **M6.1** Show active time by day, hour and task, estimates versus actuals, a heatmap and habit and goal progress. Split time across local midnight. A 23:50–00:15 session contributes 10 and 15 minutes respectively.
+- [ ] **M6.2** Add weekly and monthly reviews. Verify charts against a small fixture, including an empty week. Distinguish time spent from self-rated quality. No AI provider required.
+
+## M7 — Optional rewards
+
+Covers G1. Keep rules configurable. Starting values below are proposals.
+
+- [ ] **M7.1** Add XP, levels, records, badges, streaks and dismissible challenges. Test one XP per active minute, 10 per completed task or habit day, 30 per weekly habit target, 50 per milestone and 100 per goal. A weekly reflection earns 20. Derive one level per 500 XP starting at level 1 and award 10 coins per level gained. Test repeated saves and corrections.
+- [ ] **M7.2** Ship one garden, one nameable companion and a small cosmetic collection. Test earning and spending coins once, hiding rewards and returning after a long absence. Keep all productivity functions accessible.
+
+## M8 — Release verification
+
+Completes A2 and U1. Test offline writes in each earlier milestone as they land.
+
+- [ ] **M8.1** Verify install, updates, offline restart, reconnect, conflicts and account isolation across desktop and phone. Ship a CSV history export and versioned JSON backup and restore. Preview imports, remap ownership to the signed-in user and prevent duplicates. Test restore and confirmed account deletion using synthetic data.
+- [ ] **M8.2** Run the full test suite, accessibility and RTL review, slow-network checks and a migration rollback rehearsal. Resolve failures or record the affected release gate as blocked.
+- [ ] **M8.3** Confirm the owner's license choice, asset permissions, privacy notes, deployment instructions and free-plan limits. Deploy production when authorized. Retest login, data isolation and the two-device journey. Record the live URL and release revision.
+
+**After launch.** Use real feedback before expanding the backlog. Revisit AI summaries, deeper garden interactions, environmental effects and larger asset libraries separately.
