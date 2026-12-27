@@ -1,10 +1,10 @@
-# Instructions for coding agents
+# OlivePace instructions for coding agents
 
 This repository is for an installable, account-based productivity app. Keep all work separate from Masareef.
 
 ## Start small
 
-1. Read [Progress](PROGRESS.md) and only the current item in [Roadmap](ROADMAP.md).
+1. Read this file, [Progress](PROGRESS.md) and only the current item in [Roadmap](ROADMAP.md).
 2. Open the relevant sections below. Avoid loading every document or replaying planning discussions.
 3. Inspect the actual files and current changes. Preserve user work. If a scaffolder needs an empty folder, generate in a temporary sibling and merge only new project files. Complete the requested item and its acceptance checks before taking on more scope.
 

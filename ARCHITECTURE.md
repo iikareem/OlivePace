@@ -1,4 +1,4 @@
-# Engineering decisions
+# OlivePace engineering decisions
 
 One installable web app in a new repository. Keep Masareef, its database, credentials and deployment separate. Introduce dependencies only when a milestone needs them.
 
@@ -19,6 +19,7 @@ Proposed paths are `src/app` for routes, `src/features` for domain logic, `src/c
 
 ## Identity and access
 
+- M1.1 has no identity provider. Redirect every Today request to sign-in on the server. Keep email and Google actions disabled and save only local language and theme preferences. Verified sessions and profiles begin in M1.2.
 - First sign-in needs internet. Use Supabase's hosted Google provider and passwordless email. Configure the email template for a six-digit code, expiry and resend cooldown. Allow only configured callback URLs. Ask Google for basic identity scopes.
 - Create one profile per verified auth ID. Test signing back in with the other method on the same verified address. Use the provider's verified linking flow. Never merge accounts based on text entered into a form.
 - Use Supabase SSR with cookies and validate identity on protected server requests. Apply [ownership rules](DATABASE.md#ownership) to every data path. Keep privileged keys server-only and out of normal user requests.
@@ -33,6 +34,8 @@ Proposed paths are `src/app` for routes, `src/features` for domain logic, `src/c
 4. At Pomodoro zero, offer break, overtime, finish or switch. Cap unconfirmed focus at the target. Explicit overtime can include the interval since zero after confirmation. Auto-start only when enabled and a client is awake. A conditional server update prevents two devices from advancing the same round. Never invent missed rounds after sleep.
 5. Finish posts a single database transaction for session, time allocations, any linked habit credit and rewards. Task completion remains explicit. Count only completed focus rounds toward long breaks. Breaks earn no focus minutes.
 6. Subscribe to authorized changes while active. Apply newer revisions only. After a gap, fetch the authoritative snapshot. Use the same pattern for tasks, habits and goal progress. Notifications depend on permission and platform. Let users choose the alerting device. A closed or suspended app can miss an alarm.
+
+For a running countdown, estimate the local finish time from the current instant plus remaining seconds. Recalculate on resume, target change and resync. Derive daily target progress and reports from the same active intervals, splitting them at local midnight. Group by task category or activity category separately so each view reconciles to total focus time.
 
 ## Offline and recovery
 

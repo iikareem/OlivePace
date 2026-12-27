@@ -1,6 +1,6 @@
-# Interface guide
+# OlivePace interface guide
 
-**Direction D** combines soft minimalism for planning with a gallery-style focus view. Pomodor informs timer behavior and customization. Create an original interface and use original or appropriately licensed artwork.
+**Grow at your own pace.** Direction D combines Soft Minimalism with Apple Gallery aesthetics. Give a single focal point room to breathe. Use subtle shadows and motion that explains a change of state. Pomodor informs timer behavior and customization. Create an original interface and use original or appropriately licensed artwork.
 
 [Product rules](PRD.md) · [Delivery checks](ROADMAP.md)
 
@@ -8,6 +8,7 @@
 
 | Surface | Desktop | Phone |
 | --- | --- | --- |
+| Sign-in | Pair the OlivePace identity and tagline with a simple email-code and Google sign-in view. Keep language and theme controls visible. | Keep the same controls and a single column. In M1.1 explain why both sign-in methods are disabled. |
 | Today | A compact navigation rail, date, focus dial at left and task list above habits at right. | Current task, remaining time and Start first. Tasks and habits follow in a single column. |
 | Focus | Large tabular timer and current task. Offer an immersive background and a compact view for working beside another window. | Keep Pause / Resume and Finish within thumb reach. Allow a simple text-only timer. |
 | Plan | Task list and day or week calendar side by side. | Switch between list and agenda. Provide edit controls for every drag action. |
@@ -16,6 +17,12 @@
 | Garden and profile | Optional garden, rewards, account settings and appearance. | Reach these from More. Keep the main navigation compact. |
 
 **Navigation proposal.** Desktop uses Today, Focus, Plan, Habits, Goals and Insights. Mobile uses Today, Focus, Plan and More. Keep the active timer accessible while navigating. Remember the preferred home screen per account and widget layouts per screen size.
+
+## Focus appearance
+
+Offer circular, digital, minimal and progress-bar timer styles with readable time text. Allow custom colors and backgrounds. A simple focus environment can combine a static background with optional ambient sound, silent by default and separate from alerts. Defer animated environments and large collections.
+
+Keep progress toward the optional daily target distinct from the active countdown and its estimated local finish time. Neither should compete with the time remaining. In Full rewards, use quiet companion reactions to focus, breaks and achievements. Label rarity in text as well as color.
 
 ## Visual defaults to test
 

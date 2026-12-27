@@ -1,8 +1,8 @@
-# Project handoff
+# OlivePace handoff
 
-The seven planning files are ready. Application code, migrations, cloud configuration and deployment are still ahead.
+**Grow at your own pace.** The specification audit is complete. Application code, migrations, cloud configuration and deployment are still ahead.
 
-Start with [M1.1 · Local shell](ROADMAP.md#m1--foundation-and-sign-in). Place all seven files in the root of a new repository and open that directory in your coding tool.
+Start with [M1.1 · Local shell](ROADMAP.md#m1--foundation-and-sign-in).
 
 ## First coding prompt
 
@@ -11,7 +11,7 @@ Start with [M1.1 · Local shell](ROADMAP.md#m1--foundation-and-sign-in). Place a
 ## What to verify later
 
 - M1.2 needs a separate Supabase environment. M1.3 needs a no-cost public sender, Google callback configuration and a preview URL. None block M1.1.
-- Before launch, confirm the name, license, original artwork and third-party quotas. No public repository or production URL has been selected.
+- Before launch, confirm the license, original artwork and third-party quotas. No public repository or production URL has been selected.
 
 ## Replace this snapshot after each task
 
