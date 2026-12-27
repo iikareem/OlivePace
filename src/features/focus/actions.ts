@@ -1,0 +1,53 @@
+import { breakMinutes, changeTarget, createClock, pauseClock, readClock, resumeClock, switchTask } from "./clock";
+import { type Data, entryFrom } from "../workspace/model";
+
+export function startFocus(data: Data, id: string | null, now: number): Partial<Data> {
+  const task = data.tasks.find(item => item.id === id);
+  if (data.clock) {
+    if (data.clock.phase === "break") return { selected: id };
+    return {selected:id, clock:switchTask(data.clock, id, now, task?.category)};
+  }
+  const settings = data.oneOff ?? data.profile;
+  const { mode, duration, activity } = settings;
+  const clock = createClock(mode, "focus", mode === "pomodoro" ? duration : null, id, now);
+  return {clock:{...clock, settings, category: task?.category, activity}, selected:id, suggestion:0, oneOff:undefined};
+}
+
+export function finishFocus(data: Data, now: number, takeBreak = false): Partial<Data> {
+  const {clock} = data;
+  const profile = clock?.settings ?? data.profile;
+  if (!clock || clock.phase === "break") return {clock:null, suggestion:0};
+  const item = entryFrom(clock, data.tasks, now);
+  const reading = readClock(clock, now);
+  const complete = clock.mode === "pomodoro" && (reading.reached || clock.overtime);
+  const rounds = data.rounds + (complete ? 1 : 0);
+  const rest = breakMinutes(clock.mode, reading.elapsed, rounds, profile.short, profile.long, profile.rounds);
+  const history = item && !data.history.some(e=>e.id===item.id) ? [item,...data.history] : data.history;
+  return {
+    history, rounds,
+    clock: takeBreak && rest ? {...createClock(clock.mode, "break", rest, null, now),settings:profile} : null,
+    suggestion: !takeBreak && item && (clock.mode === "flowtime" || complete) ? rest : 0,
+  };
+}
+
+export function extend(data: Data, extra: number, now: number) {
+  if (!data.clock?.target) return {};
+  const changed = changeTarget(data.clock, Math.max(data.clock.target, readClock(data.clock,now).elapsed) / 60_000 + extra, now);
+  return {clock: readClock(data.clock, now).reached ? resumeClock(changed, now) : changed};
+}
+
+export function overtime(data: Data, now: number) {
+  if (!data.clock || !readClock(data.clock, now).reached) return {};
+  const stopped = pauseClock(data.clock, now);
+  return { clock: resumeClock({...stopped, target:null, overtime:true}, now) };
+}
+
+export function autoAdvance(data:Data, now:number) {
+  const clock = data.clock;
+  if (!clock || clock.since===null || clock.target===null || !readClock(clock,now).reached) return null;
+  const settings = clock.settings ?? data.profile;
+  if(clock.phase==="break") {
+    return settings.autoFocus ? startFocus({...data,clock:null},data.selected,now) : null;
+  }
+  return settings.autoBreak ? finishFocus(data,now,true) : null;
+}

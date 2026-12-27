@@ -1,0 +1,105 @@
+import {useState} from "react";
+import {CalendarPlus, ChevronLeft, ChevronRight, Play, Plus, Trash2} from "lucide-react";
+import {Dialog} from "@/components/ui/dialog";
+import {localDay, nameOf, newTask, shiftDay, timeOf, type Block, type Screen} from "../workspace/model";
+import {startFocus} from "../focus/actions";
+import {blocksOn} from "./planning";
+import {TaskList} from "./tasks";
+
+function dateInput(ms:number) {
+  const d=new Date(ms);
+  return localDay(ms)+"T"+[d.getHours(),d.getMinutes()].map(i=>String(i).padStart(2,"0")).join(":");
+}
+
+export function Capture({screen}:{screen:Screen}) {
+  const {data,t,update,now}=screen;
+  return <section className="op-panel">
+    <h2>{t("Quick capture","فكرة سريعة")}</h2>
+    <form className="op-row quick-add mt-3" onSubmit={e=>{
+      e.preventDefault();
+      const title=String(new FormData(e.currentTarget).get("idea")).trim();
+      if(!title)return;
+      update({inbox:[{id:crypto.randomUUID(),title},...data.inbox]}); e.currentTarget.reset();
+    }}>
+      <input name="idea" maxLength={180} required aria-label={t("Thought","فكرة")} placeholder={t("Save a thought for later","اكتب فكرة ترجع لها بعدين")}/>
+      <button className="op-primary" aria-label={t("Capture","احفظ الفكرة")}><Plus size={18}/></button>
+    </form>
+    {data.inbox.map(item=><div key={item.id} className="list-line">
+      <div className="item-copy">{item.title}</div>
+      <button className="text-action" onClick={()=>update({tasks:[newTask(item.title,localDay(now)),...data.tasks],
+        inbox:data.inbox.filter(i=>i.id!==item.id)})}>{t("Make task","حوّل لمهمة")}</button>
+      <button className="icon-button" aria-label={t("Remove idea","امسح الفكرة")} onClick={()=>update({inbox:data.inbox.filter(i=>i.id!==item.id)})}><Trash2 size={16}/></button>
+    </div>)}
+  </section>;
+}
+
+function Agenda({screen}:{screen:Screen}) {
+  const {t,now,locale,data,update,go}=screen;
+  const [day,setDay]=useState(localDay(now));
+  const [edit,setEdit]=useState<Block|null>(null);
+  const [error,setError]=useState(false);
+  const close=()=>{setEdit(null);setError(false);};
+  const blocks=blocksOn(data.blocks,day);
+  const time=(ms:number)=> (day!==localDay(ms)?localDay(ms)+" ":"")+timeOf(ms,locale);
+  return <section className="op-panel">
+    <div className="op-row justify-between">
+      <h2>{t("Calendar","التقويم")}</h2>
+      <button className="text-action" onClick={()=>{
+        const from=+new Date(day+"T09:00");
+        setEdit({id:crypto.randomUUID(),title:"",from,to:from+3_600_000});
+      }}><CalendarPlus size={17}/>{t("Add block","ضيف فترة")}</button>
+    </div>
+    <div className="op-row mt-3">
+      <button className="icon-button" aria-label={t("Previous day","اليوم اللي فات")} onClick={()=>setDay(shiftDay(day,-1))}><ChevronLeft className="rtl:rotate-180"/></button>
+      <input className="op-input" type="date" aria-label={t("Calendar date","تاريخ التقويم")} value={day} onChange={e=>{if(e.target.value)setDay(e.target.value)}}/>
+      <button className="icon-button" aria-label={t("Next day","اليوم الجاي")} onClick={()=>setDay(shiftDay(day,1))}><ChevronRight className="rtl:rotate-180"/></button>
+    </div>
+    <div className="week-strip">{Array.from({length:7},(_,i)=>{
+      const d=shiftDay(day,i-3);
+      const date=new Date(d+"T12:00");
+      return <button key={d} aria-pressed={d===day} onClick={()=>setDay(d)}>
+        <small>{date.toLocaleDateString(locale,{weekday:"narrow"})}</small>{date.getDate()}
+        {blocksOn(data.blocks,d).length>0 && <i/>}
+      </button>;
+    })}</div>
+    {blocks.length===0 && <p className="subtle my-4">{t("No blocks scheduled.","مفيش فترات متحددة.")}</p>}
+    {blocks.map(b=><div className="list-line" key={b.id}>
+      <button className="item-copy item-link" onClick={()=>setEdit(b)}>
+        <bdi className="meta">{time(b.from)} – {time(b.to)}</bdi>{b.title}
+      </button>
+      <button className="icon-button" aria-label={t("Start focus","ابدأ التركيز")} onClick={()=>{update(startFocus(data,b.taskId??null,Date.now()));go("focus")}}><Play size={16}/></button>
+    </div>)}
+    {data.tasks.filter(task=>task.date===day&&!task.done&&!task.archived).map(task=>
+      <div className="list-line" key={task.id}><div className="item-copy">{nameOf(task,locale)}</div>
+        <span className="meta">{t("Due","ميعاد")} {task.dueTime}</span></div>)}
+    {edit && <Dialog title={t("Time block","فترة في التقويم")} close={close} closeLabel={t("Close","اقفل")}>
+      <form className="op-form" onSubmit={e=>{
+        e.preventDefault();
+        const form=new FormData(e.currentTarget);
+        const from=+new Date(String(form.get("from")));
+        const to=+new Date(String(form.get("to")));
+        const taskId=String(form.get("task"));
+        const task=data.tasks.find(task=>task.id===taskId);
+        const title=String(form.get("title")).trim() || (task?nameOf(task,locale):"");
+        if(!(to>from)||!title)return setError(true);
+        update({blocks:[...data.blocks.filter(i=>i.id!==edit.id),{...edit,title,taskId:taskId||undefined,from,to}]});
+        setDay(localDay(from));close();
+      }}>
+        <label>{t("Block name","اسم الفترة")}<input name="title" maxLength={180} defaultValue={edit.title}/></label>
+        <label>{t("Task","المهمة")}<select name="task" defaultValue={edit.taskId??""}><option value="">{t("None","مفيش")}</option>
+          {data.tasks.filter(task=>!task.archived).map(task=><option key={task.id} value={task.id}>{nameOf(task,locale)}</option>)}</select></label>
+        <label>{t("Starts","البداية")}<input type="datetime-local" required name="from" defaultValue={dateInput(edit.from)}/></label>
+        <label>{t("Ends","النهاية")}<input type="datetime-local" required name="to" defaultValue={dateInput(edit.to)}/></label>
+        {error && <p role="alert">{t("Give the block a name or task and choose a later end.","سمّي الفترة أو اختار مهمة وحدد نهاية بعد البداية.")}</p>}
+        <div className="op-actions"><button className="op-primary">{t("Save block","احفظ الفترة")}</button>
+          {data.blocks.some(i=>i.id===edit.id) && <button type="button" className="text-action danger" onClick={()=>{update({blocks:data.blocks.filter(i=>i.id!==edit.id)});close();}}>{t("Remove","امسح")}</button>}
+        </div>
+      </form>
+    </Dialog>}
+  </section>;
+}
+
+export function Plan({screen}:{screen:Screen}) {
+  return <div className="today-grid plan-grid"><div className="op-stack"><TaskList screen={screen}/></div>
+    <div className="op-stack"><Agenda screen={screen}/><Capture screen={screen}/></div></div>;
+}

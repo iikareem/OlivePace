@@ -14,11 +14,14 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "npm run build && python -m unittest discover -s tests/e2e -v"
+    "test:e2e": "python tests/e2e/preview.py"
   },
   "dependencies": {
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.121.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "idb-keyval": "6.3.0",
     "lucide-react": "1.96.0",
     "next": "16.5.3",
     "react": "19.3.1",
@@ -26,6 +29,7 @@
     "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@eslint/js": "10.0.1",
     "@next/eslint-plugin-next": "16.5.3",
     "@tailwindcss/postcss": "4.3.5",

@@ -13,7 +13,7 @@ One installable web app in a new repository. Keep Masareef, its database, creden
 | Backend | Supabase Auth, PostgreSQL, SQL migrations, generated TypeScript types and Realtime. Use one auth system. No second identity store or ORM required. |
 | Offline | Serwist for the installable shell and assets. IndexedDB for user-scoped records, pending changes and timer recovery. |
 | Hosting | Vercel preview then production on the included subdomain. Confirm eligibility, limits and actual cost before release. |
-| Testing | Vitest for pure logic, database tests against separate test users and Playwright for browser journeys. |
+| Testing | Vitest for pure logic, database tests against separate test users and reusable local Python Selenium scripts with headless Chrome or Edge for browser journeys. Follow [the testing strategy](AGENTS.md#working-rules). |
 
 Proposed paths are `src/app` for routes, `src/features` for domain logic, `src/components/ui` for shared controls, `src/lib` for clients and sync, `supabase/migrations` for SQL and `tests/e2e` for journeys. Keep timer math independent of React and the network.
 

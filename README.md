@@ -2,9 +2,9 @@
 
 **Grow at your own pace.**
 
-OlivePace is a free productivity PWA in development. [M1.1](ROADMAP.md#m1--foundation-and-sign-in) provides the local sign-in screen. Use the language button for English or Egyptian Arabic and the theme selector for System, Light or Dark. The browser remembers both choices in local preference cookies.
+OlivePace is a free productivity PWA in development. Use the language button for English or Egyptian Arabic and the theme selector for System, Light or Dark. The browser remembers both choices in local preference cookies.
 
-Both `/` and `/today` redirect to `/sign-in` on the server. Email entry and both sign-in methods are disabled. No credentials, account, network service or environment file are needed to run the shell. [`.env.example`](.env.example) documents placeholders for a later milestone.
+Use [the development workspace](http://127.0.0.1:3000/preview) for an interactive preview with isolated sample data. No account or environment file is required. Production builds reject `/preview`. Signed-out requests to `/today` redirect to `/sign-in`.
 
 ## Run locally
 
@@ -25,16 +25,17 @@ Open [localhost:3000](http://localhost:3000). To serve a production build locall
 | `npm run typecheck` | Generate route types and check strict TypeScript |
 | `npm test` | Run the Vitest preference tests |
 | `npm run build` | Compile the production app |
-| `npm run test:e2e` | Build, start a temporary loopback server and run headless Chromium tests |
+| `npm run test:e2e` | Run the local preview smoke test with Python Selenium and headless Chrome |
 | `npm audit` | Check the npm dependency tree for known advisories |
 
-Only the browser tests require Python. With Python 3.12, create a virtual environment with `python -m venv .venv`. Activate it in PowerShell with `.\.venv\Scripts\Activate.ps1` or on macOS and Linux with `source .venv/bin/activate`. Then run
+For browser tests, keep `npm run dev` running. In a second terminal with Python 3.12 and Chrome installed, create a virtual environment with `python -m venv .venv`. Activate it in PowerShell with `.\.venv\Scripts\Activate.ps1` or on macOS and Linux with `source .venv/bin/activate`. Then run
 
 ```sh
 python -m pip install -r tests/e2e/requirements.txt
-python -m playwright install chromium
 npm run test:e2e
 ```
+
+Set `OLIVEPACE_PORT` if the development server uses a different port. Use targeted Vitest and Selenium checks during development. The original M1.1 browser suite is retained for reference only. Follow [AGENTS.md](AGENTS.md#working-rules) for the permanent testing strategy.
 
 ## Project notes
 

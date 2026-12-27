@@ -1,6 +1,6 @@
 # OlivePace delivery roadmap
 
-Each checkbox is a separate assignment. Mark it complete only after its acceptance check passes. Record partial work and evidence in [Progress](PROGRESS.md). A preview is a test environment. Public launch is M8.
+Mark a checkbox complete only after its acceptance check passes. Continue independent application work when a hosted service or external verification is pending. Record partial work and evidence in [Progress](PROGRESS.md). A preview is a test environment. Public launch is M8 and requires authorization.
 
 [Requirements](PRD.md) · [Interface](DESIGN.md) · [Engineering](ARCHITECTURE.md) · [Schema](DATABASE.md)
 
@@ -8,7 +8,7 @@ Each checkbox is a separate assignment. Mark it complete only after its acceptan
 
 Covers A1 and the first U1 checks.
 
-- [ ] **M1.1 · Local shell.** Scaffold Next.js with TypeScript, Tailwind, npm and a lockfile. Preserve the specification files. Add a responsive sign-in view, local theme and language controls, and a protected Today route. Signed-out visitors return to sign-in. Keep both auth buttons clearly unavailable until connected. Add an environment example with placeholders, setup instructions and test scripts. Pass lint, type checking, unit tests, a production build and a browser smoke test of English and Arabic at phone and desktop sizes. No hosted account required.
+- [x] **M1.1 · Local shell.** Scaffold Next.js with TypeScript, Tailwind, npm and a lockfile. Preserve the specification files. Add a responsive sign-in view, local theme and language controls, and a protected Today route. Signed-out visitors return to sign-in. Keep both auth buttons clearly unavailable until connected. Add an environment example with placeholders, setup instructions and test scripts. Pass lint, type checking, unit tests, a production build and a browser smoke test of English and Arabic at phone and desktop sizes. No hosted account required.
 - [ ] **M1.2 · Verified identity.** Add Supabase Auth, the profile migration and ownership tests. Implement email code, resend, expiry, Google, persistent sessions and sign-out. Verify that both methods return the same verified test user to one profile.
 - [ ] **M1.3 · Preview and cost check.** Deploy an isolated preview. Test a non-team inbox and Google redirect on desktop and an installed phone app. Validate mail sender, auth redirects, hosting limits and a basic manifest, icons and offline shell. Record blockers explicitly.
 
