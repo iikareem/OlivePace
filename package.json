@@ -15,6 +15,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "python tests/e2e/preview.py",
+    "test:workspace": "python tests/e2e/workspace.py",
+    "test:layout": "python tests/e2e/layout.py",
     "test:pwa": "python tests/e2e/pwa.py"
   },
   "dependencies": {

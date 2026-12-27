@@ -1,39 +1,62 @@
 "use client";
 
-import {useEffect,useState} from "react";
-import type {Preferences} from "@/lib/preferences";
-import {sampleData} from "./sample";
-import {Workspace} from "./workspace";
-import type {Data} from "./model";
+import { useEffect, useState } from "react";
+import type { Preferences } from "@/lib/preferences";
+import { sampleData } from "./sample";
+import { Workspace } from "./workspace";
+import type { Data } from "./model";
 
-const key="olivepace:preview:v1";
+const key = "olivepace:preview:v1";
 
-export function Preview({preferences}:{preferences:Preferences}) {
-  const [data,setData]=useState<Data|null>(null);
-  const [error,setError]=useState(false);
-  useEffect(()=>{
-    if(process.env.NODE_ENV!=="development")return;
-    const load=()=>{
+export function Preview({ preferences }: { preferences: Preferences }) {
+  const [data, setData] = useState<Data | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
+    const load = () => {
       try {
-        const raw=localStorage.getItem(key);
-        const record:Data=raw?JSON.parse(raw):sampleData(Date.now());
-        if(!raw)localStorage.setItem(key,JSON.stringify(record));
+        const raw = localStorage.getItem(key);
+        const record: Data = raw ? JSON.parse(raw) : sampleData(Date.now());
+        if (!raw) localStorage.setItem(key, JSON.stringify(record));
         setData(record);
-      } catch {setError(true);}
+      } catch {
+        setError(true);
+        setData((previous) => previous ?? sampleData(Date.now()));
+      }
     };
     load();
-    const sync=(event:StorageEvent)=>{if(event.key===key)load();};
-    window.addEventListener("storage",sync);
-    return ()=>window.removeEventListener("storage",sync);
-  },[]);
-  if(process.env.NODE_ENV!=="development")return null;
-  const warning=error && <p role="alert">{preferences.locale==="en"?"Preview storage unavailable. Changes might not be saved.":"التخزين مش متاح. التغييرات ممكن ما تتحفظش."}</p>;
-  if(!data)return warning || <main className="p-8">OlivePace…</main>;
-  return <Workspace data={data} preferences={preferences} preview status={warning}
-    onChange={(patch,replace)=>{
-      const next=replace?patch as Data:{...data,...patch};
-      setData(next);
-      try {localStorage.setItem(key,JSON.stringify(next));setError(false);}
-      catch {setError(true);}
-    }}/>;
+    const sync = (event: StorageEvent) => {
+      if (event.key === key) load();
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+  if (process.env.NODE_ENV !== "development") return null;
+  const warning = error && (
+    <p role="alert">
+      {preferences.locale === "en"
+        ? "Preview storage unavailable. Changes might not be saved."
+        : "التخزين مش متاح. التغييرات ممكن ما تتحفظش."}
+    </p>
+  );
+  if (!data) return warning || <main className="p-8">OlivePace…</main>;
+  return (
+    <Workspace
+      data={data}
+      preferences={preferences}
+      preview
+      status={warning}
+      onChange={(patch, replace) => {
+        const next = replace ? (patch as Data) : { ...data, ...patch };
+        setData(next);
+        if (error) return;
+        try {
+          localStorage.setItem(key, JSON.stringify(next));
+          setError(false);
+        } catch {
+          setError(true);
+        }
+      }}
+    />
+  );
 }

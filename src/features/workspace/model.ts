@@ -1,41 +1,115 @@
 import { type Clock, type Interval, type Mode, minute, pauseClock, totalTime } from "../focus/clock";
 import type { Locale } from "@/lib/preferences";
 
-export const pages = ["today", "focus", "plan", "habits", "goals", "insights", "garden", "settings"] as const;
-export type Page = typeof pages[number];
+export const pages = [
+  "today",
+  "focus",
+  "plan",
+  "habits",
+  "goals",
+  "insights",
+  "garden",
+  "settings",
+] as const;
+export type Page = (typeof pages)[number];
 export type Translate = (en: string, ar: string) => string;
 export type Named = { id: string; title: string; ar?: string };
 export type Task = Named & {
-  done: boolean; date: string; minutes: number; priority: number; category: string;
-  parent?: string; habits?: string[]; goals?: string[]; completed?: string;
-  repeat?: "daily" | "weekly"; template?: string; occurrence?: string; queued?: boolean; archived?: boolean;
+  done: boolean;
+  date: string;
+  minutes: number;
+  priority: number;
+  category: string;
+  parent?: string;
+  habits?: string[];
+  goals?: string[];
+  completed?: string;
+  repeat?: "daily" | "weekly";
+  template?: string;
+  occurrence?: string;
+  queued?: boolean;
+  archived?: boolean;
   dueTime?: string;
 };
-export type Habit = Named & { days: number[]; target: number; checks: string[]; rest: string[]; archived?: boolean; since: string };
+export type Habit = Named & {
+  days: number[];
+  target: number;
+  checks: string[];
+  rest: string[];
+  archived?: boolean;
+  since: string;
+};
 export type Goal = Named & { due: string; milestones: (Named & { done: boolean })[]; done: boolean };
-export type Entry = { id: string; mode: Mode | "manual"; intervals: Interval[]; note?: string;
-  rating?: number; activity?: string; finished: number; habitIds?: string[]; day: string };
+export type Entry = {
+  id: string;
+  mode: Mode | "manual";
+  intervals: Interval[];
+  note?: string;
+  rating?: number;
+  activity?: string;
+  finished: number;
+  habitIds?: string[];
+  day: string;
+};
 export type Profile = Named & {
-  mode: Mode; duration: number; short: number; long: number; rounds: number;
-  autoBreak: boolean; autoFocus: boolean; activity: string;
+  mode: Mode;
+  duration: number;
+  short: number;
+  long: number;
+  rounds: number;
+  autoBreak: boolean;
+  autoFocus: boolean;
+  activity: string;
   style: "circular" | "digital" | "minimal" | "bar";
-  accent: string; background: "plain" | "morning" | "evening"; sound: "off" | "rain" | "brown";
+  accent: string;
+  background: "plain" | "morning" | "evening";
+  sound: "off" | "rain" | "brown";
 };
 export type Block = Named & { from: number; to: number; taskId?: string };
-export type Widget = { id:"timer"|"daily"|"tasks"|"habits"|"goals";hidden:boolean;large:boolean };
+export type Widget = {
+  id: "timer" | "daily" | "tasks" | "habits" | "goals";
+  hidden: boolean;
+  large: boolean;
+};
 export type Data = {
-  language?:Locale;theme?: "light"|"dark"|"system";zone?:string;
-  layouts?: Partial<Record<"desktop"|"phone",Widget[]>>;
-  tasks: Task[]; habits: Habit[]; goals: Goal[]; history: Entry[];
-  clock: Clock | null; rounds: number; selected: string | null; suggestion: number;
-  daily: number; oneOff?: Profile; defaults?: Profile; profile: Profile; profiles: Profile[]; blocks: Block[];
-  inbox: Named[]; reviews: Record<string, string>;
-  home: "today" | "focus"; rewards: "off" | "minimal" | "full";
-  companion: string; pot?:string; weekLocale?:Locale; dismissedDay?:string; inventory: string[]; notifications: boolean; shortcuts?: boolean;
+  language?: Locale;
+  theme?: "light" | "dark" | "system";
+  zone?: string;
+  layouts?: Partial<Record<"desktop" | "phone", Widget[]>>;
+  tasks: Task[];
+  habits: Habit[];
+  goals: Goal[];
+  history: Entry[];
+  clock: Clock | null;
+  rounds: number;
+  selected: string | null;
+  suggestion: number;
+  breakProfile?: Profile;
+  daily: number;
+  oneOff?: Profile;
+  defaults?: Profile;
+  profile: Profile;
+  profiles: Profile[];
+  blocks: Block[];
+  inbox: Named[];
+  reviews: Record<string, string>;
+  home: "today" | "focus";
+  rewards: "off" | "minimal" | "full";
+  companion: string;
+  pot?: string;
+  weekLocale?: Locale;
+  dismissedDay?: string;
+  inventory: string[];
+  notifications: boolean;
+  shortcuts?: boolean;
 };
 export type Update = (changes: Partial<Data>) => void;
 export type Screen = {
-  data: Data; update: Update; now: number; t: Translate; locale: Locale;
+  data: Data;
+  update: Update;
+  now: number;
+  t: Translate;
+  locale: Locale;
   go: (page: Page) => void;
 };
 
@@ -59,7 +133,7 @@ export function nameOf(item: Named, locale: Locale) {
 }
 
 export function timeOf(ms: number, locale: Locale) {
-  return new Date(ms).toLocaleTimeString(locale, {hour:"numeric",minute:"2-digit"});
+  return new Date(ms).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
 }
 
 export function within(intervals: Interval[], from: number, to: number) {
@@ -67,7 +141,7 @@ export function within(intervals: Interval[], from: number, to: number) {
 }
 
 export function allIntervals(data: Data, now: number) {
-  const saved = data.history.flatMap(item => item.intervals);
+  const saved = data.history.flatMap((item) => item.intervals);
   return data.clock?.phase === "focus" ? saved.concat(pauseClock(data.clock, now).intervals) : saved;
 }
 
@@ -76,27 +150,37 @@ export function minutesOn(data: Data, day: string, now: number) {
 }
 
 export function habitDone(data: Data, habit: Habit, day: string) {
-  return habit.checks.includes(day) || data.history.some(entry =>
-    entry.day === day && entry.habitIds?.includes(habit.id));
+  return (
+    habit.checks.includes(day) ||
+    data.history.some((entry) => entry.day === day && entry.habitIds?.includes(habit.id))
+  );
 }
 
 export function goalProgress(data: Data, goal: Goal) {
-  const items = goal.milestones.length ? goal.milestones :
-    data.tasks.filter(task => task.goals?.includes(goal.id) && !task.archived);
-  return items.length ? items.filter(item => item.done).length / items.length : Number(goal.done);
+  const items = goal.milestones.length
+    ? goal.milestones
+    : data.tasks.filter((task) => task.goals?.includes(goal.id) && (!task.archived || task.done));
+  return items.length ? items.filter((item) => item.done).length / items.length : Number(goal.done);
 }
 
 export function habitSources(tasks: Task[], intervals: Interval[]) {
-  const ids = new Set(intervals.map(i => i.taskId));
-  return [...new Set(tasks.filter(task => ids.has(task.id)).flatMap(task => task.habits ?? []))];
+  const ids = new Set(intervals.map((i) => i.taskId));
+  return [...new Set(tasks.filter((task) => ids.has(task.id)).flatMap((task) => task.habits ?? []))];
 }
 
 export function entryFrom(clock: Clock, tasks: Task[], now: number): Entry | null {
   const { intervals } = pauseClock(clock, now);
   if (clock.phase === "break" || !totalTime(intervals)) return null;
   const finished = intervals.at(-1)!.to;
-  return { id: clock.id, mode: clock.mode, intervals, activity: clock.activity,
-    day: localDay(finished - 1), finished, habitIds: habitSources(tasks, intervals) };
+  return {
+    id: clock.id,
+    mode: clock.mode,
+    intervals,
+    activity: clock.activity,
+    day: localDay(finished - 1),
+    finished,
+    habitIds: habitSources(tasks, intervals),
+  };
 }
 
 export function newTask(title: string, date: string): Task {
@@ -105,11 +189,40 @@ export function newTask(title: string, date: string): Task {
 
 export function emptyData(): Data {
   return {
-    tasks: [], habits: [], goals: [], history: [], clock: null, rounds: 0, selected: null, suggestion: 0,
-    daily: 90, blocks: [], inbox: [], reviews: {}, profiles: [], home: "today", rewards: "minimal",
-    companion: "Oli", inventory: [], notifications: false,
-    profile: { id: "default", title: "Default", ar: "الأساسي", mode: "pomodoro",
-      duration: 25, short: 5, long: 15, rounds: 4, autoBreak: false, autoFocus: false,
-      activity: "", style: "circular", accent: "", background: "plain", sound: "off" },
+    tasks: [],
+    habits: [],
+    goals: [],
+    history: [],
+    clock: null,
+    rounds: 0,
+    selected: null,
+    suggestion: 0,
+    daily: 90,
+    blocks: [],
+    inbox: [],
+    reviews: {},
+    profiles: [],
+    home: "today",
+    rewards: "minimal",
+    companion: "Oli",
+    inventory: [],
+    notifications: false,
+    profile: {
+      id: "default",
+      title: "Default",
+      ar: "الأساسي",
+      mode: "pomodoro",
+      duration: 25,
+      short: 5,
+      long: 15,
+      rounds: 4,
+      autoBreak: false,
+      autoFocus: false,
+      activity: "",
+      style: "circular",
+      accent: "",
+      background: "plain",
+      sound: "off",
+    },
   };
 }

@@ -1,20 +1,23 @@
-import {PGlite} from "@electric-sql/pglite";
-import {readFileSync} from "node:fs";
-import {afterAll,beforeAll,expect,it} from "vitest";
-import {finishFocus,startFocus} from "../../src/features/focus/actions";
-import {pauseClock,resumeClock,minute,readClock,totalTime} from "../../src/features/focus/clock";
-import {decodeBackup,encodeBackup} from "../../src/features/data/backup";
-import {emptyData,newTask} from "../../src/features/workspace/model";
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { purchase, rewardsFor } from "../../src/features/garden/rewards";
+import { finishFocus, startFocus } from "../../src/features/focus/actions";
+import { pauseClock, resumeClock, minute, readClock, totalTime } from "../../src/features/focus/clock";
+import { decodeBackup, encodeBackup } from "../../src/features/data/backup";
+import { emptyData, newTask } from "../../src/features/workspace/model";
 
-const db=new PGlite();
-const a="11000000-0000-4000-8000-000000000001";
-const b="22000000-0000-4000-8000-000000000002";
-const install=(file:string)=>db.exec(readFileSync("supabase/migrations/"+file+".sql","utf8"));
-async function impersonate(owner:string) {
-  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner]);
+const db = new PGlite();
+const a = "11000000-0000-4000-8000-000000000001";
+const b = "22000000-0000-4000-8000-000000000002";
+const migrations = ["0001_identity", "0002_workspace", "0003_account", "0004_rewards"].map((file) =>
+  readFileSync("supabase/migrations/" + file + ".sql", "utf8"),
+);
+async function impersonate(owner: string) {
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)", [owner]);
 }
 
-beforeAll(async()=>{
+beforeAll(async () => {
   // Disposable database fixture supplies the Auth schema, never a login endpoint.
   await db.exec(`
     create role anon nologin;
@@ -26,131 +29,283 @@ beforeAll(async()=>{
     $$;
     grant usage on schema auth to authenticated;
   `);
-  await install("0001_identity");
-  await install("0002_workspace");
-  await install("0003_account");
-},30000);
-afterAll(async()=>db.close());
+  for (const sql of migrations) await db.exec(sql);
+}, 30000);
+afterAll(async () => db.close());
 
-it("creates exactly one profile per confirmed ID and denies anonymous or cross-account access", async()=>{
+it("creates exactly one profile per confirmed ID and denies anonymous or cross-account access", async () => {
   await db.exec("reset role");
-  await db.query("insert into auth.users values ($1,now()),($2,null)",[a,b]);
-  expect((await db.query("select user_id from profiles where user_id in ($1,$2)",[a,b])).rows).toEqual([{user_id:a}]);
-  await db.query("update auth.users set email_confirmed_at=now() where id in ($1,$2)",[a,b]);
-  await db.query("update auth.users set email_confirmed_at=now() where id in ($1,$2)",[a,b]);
-  expect((await db.query("select user_id from profiles where user_id in ($1,$2)",[a,b])).rows).toHaveLength(2);
+  await db.query("insert into auth.users values ($1,now()),($2,null)", [a, b]);
+  expect((await db.query("select user_id from profiles where user_id in ($1,$2)", [a, b])).rows).toEqual([
+    { user_id: a },
+  ]);
+  await db.query("update auth.users set email_confirmed_at=now() where id in ($1,$2)", [a, b]);
+  await db.query("update auth.users set email_confirmed_at=now() where id in ($1,$2)", [a, b]);
+  expect(
+    (await db.query("select user_id from profiles where user_id in ($1,$2)", [a, b])).rows,
+  ).toHaveLength(2);
   await db.exec("set role anon");
   await expect(db.query("select * from profiles")).rejects.toThrow();
   await expect(db.query("select public.olive_read()")).rejects.toThrow();
   await db.exec("set role authenticated");
   await impersonate(a);
-  expect((await db.query("select user_id from profiles")).rows).toEqual([{user_id:a}]);
+  expect((await db.query("select user_id from profiles")).rows).toEqual([{ user_id: a }]);
   await expect(db.query("update profiles set theme='dark'")).rejects.toThrow();
 });
 
-async function save(owner:string,rev:number,op:string,payload:unknown) {
-  const result=await db.query<{value:{status:string;revision:number}}>(
-    "select public.olive_commit($1,$2,$3,$4::jsonb) as value",[owner,rev,op,JSON.stringify(payload)]);
+async function save(owner: string, rev: number, op: string, payload: unknown) {
+  const result = await db.query<{ value: { status: string; revision: number } }>(
+    "select public.olive_commit($1,$2,$3,$4::jsonb) as value",
+    [owner, rev, op, JSON.stringify(payload)],
+  );
   return result.rows[0]!.value;
 }
 async function read() {
-  return (await db.query<{value:{owner:string; revision:number; record:ReturnType<typeof emptyData>|null}}>(
-    "select public.olive_read() as value")).rows[0]!.value;
+  return (
+    await db.query<{
+      value: { owner: string; revision: number; record: ReturnType<typeof emptyData> | null };
+    }>("select public.olive_read() as value")
+  ).rows[0]!.value;
 }
 
 async function newOwner() {
-  const owner=crypto.randomUUID();
+  const owner = crypto.randomUUID();
   await db.exec("reset role");
-  await db.query("insert into auth.users values ($1,now())",[owner]);
+  await db.query("insert into auth.users values ($1,now())", [owner]);
   await db.exec("set role authenticated");
   await impersonate(owner);
   return owner;
 }
-it("saves an owner-scoped workspace once and rejects stale writes and links",async()=>{
-  const b=await newOwner(),a=await newOwner();
-  const initial=emptyData();
-  const task=newTask("Synthetic task","2026-05-10");
-  initial.tasks=[task];
-  const op=crypto.randomUUID();
-  await expect(save(b,0,op,initial)).rejects.toThrow();
-  expect(await save(a,0,op,initial)).toMatchObject({status:"ok",revision:1});
-  expect(await save(a,0,op,initial)).toMatchObject({status:"replay",revision:1});
-  expect(await save(a,0,crypto.randomUUID(),emptyData())).toMatchObject({status:"conflict"});
+it("saves an owner-scoped workspace once and rejects stale writes and links", async () => {
+  const b = await newOwner(),
+    a = await newOwner();
+  const initial = emptyData();
+  const task = newTask("Synthetic task", "2026-05-10");
+  initial.tasks = [task];
+  const op = crypto.randomUUID();
+  await expect(save(b, 0, op, initial)).rejects.toThrow();
+  expect(await save(a, 0, op, initial)).toMatchObject({ status: "ok", revision: 1 });
+  expect(await save(a, 0, op, initial)).toMatchObject({ status: "replay", revision: 1 });
+  expect(await save(a, 0, crypto.randomUUID(), emptyData())).toMatchObject({ status: "conflict" });
   expect((await read()).record?.tasks[0]).toEqual(task);
   await impersonate(b);
-  expect(await read()).toMatchObject({owner:b,revision:0,record:null});
-  const other=emptyData();
-  other.tasks=[{...newTask("Child","2026-05-10"),parent:task.id}];
-  await expect(save(b,0,crypto.randomUUID(),other)).rejects.toThrow();
+  expect(await read()).toMatchObject({ owner: b, revision: 0, record: null });
+  const other = emptyData();
+  other.tasks = [{ ...newTask("Child", "2026-05-10"), parent: task.id }];
+  await expect(save(b, 0, crypto.randomUUID(), other)).rejects.toThrow();
   expect((await read()).revision).toBe(0);
   await expect(db.query("select * from olivepace.tasks")).rejects.toThrow();
   await impersonate(a);
 });
 
-it("serializes racing starts, a remote pause, resume, break, retry and linked habit sources",async()=>{
-  const owner=await newOwner();
-  const day="2026-05-10",t=+new Date(day+"T09:00:00");
-  const base=emptyData();
-  const habitId=crypto.randomUUID();
-  base.habits=[{id:habitId,title:"Practice",days:[0,1,2],target:2,checks:[day],rest:[],since:day}];
-  const task={...newTask("Portfolio",day),habits:[habitId]};
-  base.tasks=[task];
-  const one={...base,...startFocus(base,task.id,t)};
-  const two={...base,...startFocus(base,task.id,t)};
-  const starts=await Promise.all([one,two].map(d=>save(owner,0,crypto.randomUUID(),d)));
-  expect(starts.map(r=>r.status).sort()).toEqual(["conflict","ok"]);
-  const phone=(await read()).record!;
-  expect(phone.clock!.id).toBe((starts[0]!.status==="ok"?one:two).clock!.id);
-  phone.clock=pauseClock(phone.clock!,t+10*minute);
-  await save(owner,1,crypto.randomUUID(),phone);
-  const desktop=(await read()).record!;
-  expect(readClock(desktop.clock!,t+15*minute).remaining).toBe(15*minute);
-  desktop.clock=resumeClock(desktop.clock!,t+15*minute);
-  await save(owner,2,crypto.randomUUID(),desktop);
-  Object.assign(desktop,finishFocus(desktop,t+30*minute,true));
-  const op=crypto.randomUUID();
-  expect(await save(owner,3,op,desktop)).toMatchObject({status:"ok",revision:4});
-  expect(await save(owner,3,op,desktop)).toMatchObject({status:"replay",revision:4});
-  const final=(await read()).record!;
+it("serializes racing starts, a remote pause, resume, break, retry and linked habit sources", async () => {
+  const owner = await newOwner();
+  const day = "2026-05-10",
+    t = +new Date(day + "T09:00:00");
+  const base = emptyData();
+  const habitId = crypto.randomUUID();
+  base.habits = [
+    { id: habitId, title: "Practice", days: [0, 1, 2], target: 2, checks: [day], rest: [], since: day },
+  ];
+  const task = { ...newTask("Portfolio", day), habits: [habitId] };
+  base.tasks = [task];
+  const one = { ...base, ...startFocus(base, task.id, t) };
+  const two = { ...base, ...startFocus(base, task.id, t) };
+  const starts = await Promise.all([one, two].map((d) => save(owner, 0, crypto.randomUUID(), d)));
+  expect(starts.map((r) => r.status).sort()).toEqual(["conflict", "ok"]);
+  const phone = (await read()).record!;
+  expect(phone.clock!.id).toBe((starts[0]!.status === "ok" ? one : two).clock!.id);
+  phone.clock = pauseClock(phone.clock!, t + 10 * minute);
+  await save(owner, 1, crypto.randomUUID(), phone);
+  const desktop = (await read()).record!;
+  expect(readClock(desktop.clock!, t + 15 * minute).remaining).toBe(15 * minute);
+  desktop.clock = resumeClock(desktop.clock!, t + 15 * minute);
+  await save(owner, 2, crypto.randomUUID(), desktop);
+  Object.assign(desktop, finishFocus(desktop, t + 30 * minute, true));
+  const op = crypto.randomUUID();
+  expect(await save(owner, 3, op, desktop)).toMatchObject({ status: "ok", revision: 4 });
+  expect(await save(owner, 3, op, desktop)).toMatchObject({ status: "replay", revision: 4 });
+  const final = (await read()).record!;
   expect(final.history).toHaveLength(1);
-  expect(totalTime(final.history[0]!.intervals)).toBe(25*minute);
+  expect(totalTime(final.history[0]!.intervals)).toBe(25 * minute);
   expect(final.clock!.phase).toBe("break");
   expect(final.tasks[0]!.done).toBe(false);
-  const duplicate={...final.history[0]!,id:crypto.randomUUID()};
-  await expect(save(owner,4,crypto.randomUUID(),{...final,history:[...final.history,duplicate]})).rejects.toThrow("Overlapping");
+  const duplicate = { ...final.history[0]!, id: crypto.randomUUID() };
+  await expect(
+    save(owner, 4, crypto.randomUUID(), { ...final, history: [...final.history, duplicate] }),
+  ).rejects.toThrow("Overlapping");
   expect((await read()).revision).toBe(4);
-  Object.assign(final,finishFocus(final,t+35*minute));
-  Object.assign(final,startFocus(final,task.id,t+35*minute));
-  Object.assign(final,finishFocus(final,t+36*minute));
-  await save(owner,4,crypto.randomUUID(),final);
+  Object.assign(final, finishFocus(final, t + 35 * minute));
+  Object.assign(final, startFocus(final, task.id, t + 35 * minute));
+  Object.assign(final, finishFocus(final, t + 36 * minute));
+  await save(owner, 4, crypto.randomUUID(), final);
   await db.exec("reset role");
-  const counts=await db.query("select manual,count(*)::int sources from olivepace.habit_checkins join olivepace.habit_sources using(user_id,habit_id,local_date) where user_id=$1 group by manual",[owner]);
-  expect(counts.rows).toEqual([{manual:true,sources:2}]);
+  const counts = await db.query(
+    "select manual,count(*)::int sources from olivepace.habit_checkins join olivepace.habit_sources using(user_id,habit_id,local_date) where user_id=$1 group by manual",
+    [owner],
+  );
+  expect(counts.rows).toEqual([{ manual: true, sources: 2 }]);
 });
 
-it("restores data to the current owner once and deletes only a confirmed account", async()=>{
-  const del=(owner:string,confirmation:string)=>db.query("select public.olive_delete_account($1,$2) as deleted",[owner,confirmation]);
-  const first=await newOwner();
-  const before=emptyData();
-  before.tasks=[newTask("Fixture","2026-05-10")];
-  await save(first,0,crypto.randomUUID(),before);
-  const next=await newOwner();
-  const restored=decodeBackup(encodeBackup(before));
-  await save(next,0,crypto.randomUUID(),restored);
-  await save(next,1,crypto.randomUUID(),restored);
+it("restores data to the current owner once and deletes only a confirmed account", async () => {
+  const del = (owner: string, confirmation: string) =>
+    db.query("select public.olive_delete_account($1,$2) as deleted", [owner, confirmation]);
+  const first = await newOwner();
+  const before = emptyData();
+  before.tasks = [newTask("Fixture", "2026-05-10")];
+  await save(first, 0, crypto.randomUUID(), before);
+  const next = await newOwner();
+  const restored = decodeBackup(encodeBackup(before));
+  await save(next, 0, crypto.randomUUID(), restored);
+  await save(next, 1, crypto.randomUUID(), restored);
   expect((await read()).record?.tasks).toEqual(before.tasks);
-  await expect(del(first,"OlivePace")).rejects.toThrow();
-  await expect(del(next,"")).rejects.toThrow();
+  await expect(del(first, "OlivePace")).rejects.toThrow();
+  await expect(del(next, "")).rejects.toThrow();
   await db.exec("set role anon");
-  await expect(del(next,"OlivePace")).rejects.toThrow();
+  await expect(del(next, "OlivePace")).rejects.toThrow();
   await db.exec("set role authenticated");
-  expect((await del(next,"OlivePace")).rows).toEqual([{deleted:true}]);
+  expect((await del(next, "OlivePace")).rows).toEqual([{ deleted: true }]);
   await expect(read()).rejects.toThrow();
   await impersonate(first);
   expect((await read()).record).toEqual(before);
   await db.exec("reset role");
-  for(const table of ["auth.users","public.profiles","olivepace.tasks","olivepace.preferences","olivepace.sync_operations"]){
-    const col=table==="auth.users"?"id":"user_id";
-    expect((await db.query("select 1 from "+table+" where "+col+"=$1",[next])).rows).toHaveLength(0);
+  for (const table of [
+    "auth.users",
+    "public.profiles",
+    "olivepace.tasks",
+    "olivepace.preferences",
+    "olivepace.sync_operations",
+  ]) {
+    const col = table === "auth.users" ? "id" : "user_id";
+    expect((await db.query("select 1 from " + table + " where " + col + "=$1", [next])).rows).toHaveLength(
+      0,
+    );
   }
 });
+
+it("credits each source once, checks cosmetic spending and posts corrections atomically", async () => {
+  const owner = await newOwner();
+  const day = "2026-05-10",
+    start = +new Date(day + "T08:00");
+  const record = emptyData();
+  record.weekLocale = "ar-EG";
+  const goal = crypto.randomUUID();
+  record.goals = [
+    {
+      id: goal,
+      title: "Release",
+      due: "",
+      done: false,
+      milestones: [{ id: crypto.randomUUID(), title: "Write", done: true }],
+    },
+  ];
+  const habit = crypto.randomUUID();
+  record.habits = [
+    { id: habit, title: "Practice", days: [0, 1], target: 1, checks: [day], rest: [], since: day },
+  ];
+  record.tasks = [{ ...newTask("Portfolio", day), done: true, goals: [goal], habits: [habit] }];
+  record.reviews = { "week-2026-05-09": "Progress", "week-2026-05-09-next": "Follow up" };
+  record.history = [
+    {
+      id: crypto.randomUUID(),
+      mode: "manual",
+      day,
+      finished: start + 300 * minute,
+      habitIds: [habit],
+      intervals: [{ taskId: record.tasks[0]!.id, from: start, to: start + 300 * minute }],
+    },
+  ];
+  const saveAt = (rev: number) => save(owner, rev, crypto.randomUUID(), record);
+  async function balance() {
+    await db.exec("reset role");
+    const res = await db.query(
+      "select coalesce(sum(xp_delta),0)::int xp,coalesce(sum(coin_delta),0)::int coins,count(*)::int events from olivepace.reward_events where user_id=$1",
+      [owner],
+    );
+    await db.exec("set role authenticated");
+    return res.rows[0];
+  }
+  await saveAt(0);
+  const before = await balance();
+  expect(before).toMatchObject({ xp: 520, coins: 10 });
+  expect(rewardsFor(record)).toMatchObject({ xp: 520, coins: 10 });
+  await saveAt(1);
+  expect(await balance()).toEqual(before);
+  await expect(save(owner, 2, crypto.randomUUID(), { ...record, inventory: ["gold"] })).rejects.toThrow(
+    "coins",
+  );
+  Object.assign(record, purchase(record, "clay"));
+  await saveAt(2);
+  expect(await balance()).toMatchObject({ coins: 0 });
+  record.history = [];
+  await saveAt(3);
+  expect(await balance()).toMatchObject({ xp: 220 });
+  expect((await read()).record!.inventory).toEqual(["clay"]);
+  await expect(db.query("select * from olivepace.reward_events")).rejects.toThrow();
+  await db.exec("reset role");
+  expect(
+    (await db.query("select count(*)::int as count from olivepace.inventory where user_id=$1", [owner]))
+      .rows,
+  ).toEqual([{ count: 1 }]);
+});
+it("reads changes by revision, distinguishes an unset field and scopes device alerts", async () => {
+  const owner = await newOwner();
+  const d = emptyData();
+  d.oneOff = { ...d.profile, duration: 15, activity: "Studio" };
+  d.reviews = { "week-2026-05-10": "Review", "week-2026-05-10-next": "Practice" };
+  d.tasks = [{ ...newTask("Portfolio", "2026-05-10"), category: "Design" }];
+  await save(owner, 0, crypto.randomUUID(), d);
+  const device = crypto.randomUUID();
+  const poll = await db.query<{ value: { record: unknown; revision: number } }>(
+    "select olive_read($1,$2,$3,$4) as value",
+    [1, owner, device, true],
+  );
+  expect(poll.rows[0]!.value).toMatchObject({ revision: 1, record: null });
+  await expect(db.query("select olive_read($1,$2,$3,$4)", [1, a, device, false])).rejects.toThrow();
+  const patch = "select olive_commit($1,$2,$3,$4,$5::text[]) as value";
+  const fields = ["oneOff", "daily"];
+  const params = [owner, 1, crypto.randomUUID(), JSON.stringify({ daily: 45 }), fields];
+  await db.query(patch, params);
+  expect((await read()).record).toEqual({ ...d, daily: 45, oneOff: undefined });
+  await expect(
+    db.query(patch, [owner, 2, crypto.randomUUID(), JSON.stringify({ tasks: [] }), fields]),
+  ).rejects.toThrow();
+  await db.exec("reset role");
+  expect((await db.query("select alerts from olivepace.devices where user_id=$1", [owner])).rows).toEqual([
+    { alerts: true },
+  ]);
+  expect((await db.query("select name from olivepace.categories where user_id=$1", [owner])).rows).toEqual([
+    { name: "Design" },
+  ]);
+  expect(
+    (await db.query("select reflection,next_step from olivepace.reviews where user_id=$1", [owner])).rows,
+  ).toEqual([{ reflection: "Review", next_step: "Practice" }]);
+});
+
+it("rehearses rollback of an interrupted upgrade without touching auth identities", async () => {
+  const sandbox = new PGlite();
+  try {
+    await sandbox.exec(`create role authenticated nologin; create role anon nologin;
+      create schema auth; create table auth.users(id uuid primary key,email_confirmed_at timestamptz);
+      create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;`);
+    await sandbox.query("insert into auth.users values($1,now())", [a]);
+    // Group the same unpublished DDL under the deployment transaction in memory.
+    await sandbox.exec("begin");
+    for (const sql of migrations)
+      await sandbox.exec(sql.replace(/^begin;\s*$/im, "").replace(/commit;\s*$/i, ""));
+    expect((await sandbox.query("select user_id from public.profiles")).rows).toEqual([{ user_id: a }]);
+    await sandbox.exec("rollback");
+    expect(
+      (
+        await sandbox.query(
+          "select to_regclass('public.profiles') as profile,to_regnamespace('olivepace') as private",
+        )
+      ).rows,
+    ).toEqual([{ profile: null, private: null }]);
+    expect((await sandbox.query("select id from auth.users")).rows).toEqual([{ id: a }]);
+    for (const sql of migrations) await sandbox.exec(sql);
+    expect((await sandbox.query("select user_id from public.profiles")).rows).toEqual([{ user_id: a }]);
+  } finally {
+    await sandbox.close();
+  }
+}, 30000);

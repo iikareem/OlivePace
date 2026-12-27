@@ -1,123 +1,270 @@
 "use client";
 
-import {useEffect,useRef,useState} from "react";
-import {LogOut,RefreshCw} from "lucide-react";
-import {browserClient} from "@/lib/supabase/browser";
-import type {Preferences} from "@/lib/preferences";
-import {Workspace} from "../workspace/workspace";
-import {download,encodeBackup} from "../data/backup";
-import {nameOf,type Data,type Translate} from "../workspace/model";
-import {AccountSync,type View} from "./controller";
-import {cachedAccount,forgetAccount} from "./cache";
-import {Dialog} from "@/components/ui/dialog";
+import { useEffect, useRef, useState } from "react";
+import { LogOut, RefreshCw } from "lucide-react";
+import { browserClient } from "@/lib/supabase/browser";
+import type { Preferences } from "@/lib/preferences";
+import { Workspace } from "../workspace/workspace";
+import { download, encodeBackup } from "../data/backup";
+import { nameOf, type Data, type Translate } from "../workspace/model";
+import { AccountSync, type View } from "./controller";
+import { cachedAccount, forgetAccount } from "./cache";
+import { Dialog } from "@/components/ui/dialog";
 
-function Summary({data,t}:{data:Data;t:Translate}) {
-  const task=data.tasks.find(task=>task.id===data.clock?.taskId);
-  return <div className="subtle">
-    <p>{data.history.length} {t("sessions","جلسات")} · {data.tasks.length} {t("tasks","مهام")} · {data.habits.length} {t("habits","عادات")}</p>
-    {data.clock && <p>{t("Timer","المؤقت")} · {data.clock.mode} · {task?nameOf(task,data.language??"en"):t("Unassigned","بدون مهمة")}</p>}
-  </div>;
+function Summary({ data, t }: { data: Data; t: Translate }) {
+  const task = data.tasks.find((task) => task.id === data.clock?.taskId);
+  return (
+    <div className="subtle">
+      <p>
+        {data.history.length} {t("sessions", "جلسات")} · {data.tasks.length} {t("tasks", "مهام")} ·{" "}
+        {data.habits.length} {t("habits", "عادات")}
+      </p>
+      {data.clock && (
+        <p>
+          {t("Timer", "المؤقت")} · {data.clock.mode} ·{" "}
+          {task ? nameOf(task, data.language ?? "en") : t("Unassigned", "بدون مهمة")}
+        </p>
+      )}
+    </div>
+  );
 }
 
-export function Account({owner,preferences}:{owner?:string;preferences:Preferences}){
-  const [view,setView]=useState<View>({status:"loading",pending:false});
-  const [confirm,setConfirm]=useState<"signout"|"delete"|null>(null);
-  const [busy,setBusy]=useState(false);
-  const [failure,setFailure]=useState(false);
-  const sync=useRef<AccountSync|null>(null);
-  const uid=useRef(owner);
+export function Account({ owner, preferences }: { owner?: string; preferences: Preferences }) {
+  const [view, setView] = useState<View>({ status: "loading", pending: false });
+  const [confirm, setConfirm] = useState<"signout" | "delete" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState(false);
+  const [clearFailure, setClearFailure] = useState(false);
+  const sync = useRef<AccountSync | null>(null);
+  const uid = useRef(owner);
 
-  useEffect(()=>{
-    let disposed=false;
-    const connect=async()=>{
-      if(!owner && navigator.onLine){setView({status:"expired",pending:false});return;}
-      const id=owner??await cachedAccount();
-      if(disposed)return;
-      if(!id){setView({status:"expired",pending:false});return;}
-      uid.current=id;
-      sync.current=new AccountSync(id,setView);
+  useEffect(() => {
+    let disposed = false;
+    const connect = async () => {
+      if (!owner && navigator.onLine) {
+        setView({ status: "expired", pending: false });
+        return;
+      }
+      const id = owner ?? (await cachedAccount());
+      if (disposed) return;
+      if (!id) {
+        setView({ status: "expired", pending: false });
+        return;
+      }
+      uid.current = id;
+      sync.current = new AccountSync(id, setView);
       await sync.current.start(!!owner);
     };
-    void connect().catch(()=>{if(!disposed)setView({status:"error",pending:false});});
-    const reconnect=()=>{if(!owner && !uid.current)location.replace("/today");};
-    window.addEventListener("online",reconnect);
-    const restore=(event:PageTransitionEvent)=>{if(event.persisted)location.reload();};
-    window.addEventListener("pageshow",restore);
-    return ()=>{disposed=true;void sync.current?.stop();sync.current=null;window.removeEventListener("online",reconnect);window.removeEventListener("pageshow",restore);};
-  },[owner]);
+    void connect().catch(() => {
+      if (!disposed) setView({ status: "error", pending: false });
+    });
+    const reconnect = () => {
+      if (!owner && !uid.current) location.replace("/today");
+    };
+    window.addEventListener("online", reconnect);
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) location.reload();
+    };
+    window.addEventListener("pageshow", restore);
+    return () => {
+      disposed = true;
+      void sync.current?.stop();
+      sync.current = null;
+      window.removeEventListener("online", reconnect);
+      window.removeEventListener("pageshow", restore);
+    };
+  }, [owner]);
 
-  const t:Translate=(en,ar)=>(view.data?.language??preferences.locale)==="en"?en:ar;
-  const labels={
-    loading:t("Opening your workspace…","بنفتح مساحتك…"),
-    syncing:t("Syncing…","بنزامن دلوقتي…"),
-    synced:t("Synced","تمّت المزامنة"),
-    offline:view.pending?t("Saved on this device. Waiting for internet.","اتحفظ على الجهاز ده. مستنيين الإنترنت يرجع."):t("Offline","من غير إنترنت"),
-    storage:t("Device storage unavailable. Keep this tab open.","تخزين الجهاز مش متاح. سيب الصفحة مفتوحة."),
-    expired:t("Sign in again to reconnect.","سجّل دخولك تاني عشان نرجع الاتصال."),
-    error:t("Couldn’t sync.","المزامنة ما تمّتش."),
-    conflict:t("Another device changed your workspace.","جهاز تاني عدّل بياناتك."),
+  const t: Translate = (en, ar) => ((view.data?.language ?? preferences.locale) === "en" ? en : ar);
+  const labels = {
+    loading: t("Opening your workspace…", "بنفتح مساحتك…"),
+    syncing: t("Syncing…", "بنزامن دلوقتي…"),
+    synced: t("Synced", "تمّت المزامنة"),
+    offline: view.pending
+      ? t("Offline. Changes are waiting to sync.", "من غير إنترنت. مستنيين نزامن التغييرات.")
+      : t("Offline", "من غير إنترنت"),
+    storage: t(
+      "Couldn’t save on this device. Keep this tab open or download a backup.",
+      "ماقدرناش نحفظ على الجهاز ده. سيب الصفحة مفتوحة أو نزّل نسخة احتياطية.",
+    ),
+    expired: t("Sign in again to reconnect.", "سجّل دخولك تاني عشان نرجع الاتصال."),
+    error: t("Couldn’t sync.", "المزامنة ما تمّتش."),
+    conflict: t("Another device changed your workspace.", "جهاز تاني عدّل بياناتك."),
   };
-  const retry=()=>sync.current?void sync.current.sync():location.reload();
-  const status=<div className="op-actions sync-info">
-    <span role="status" className="subtle">{labels[view.status]}</span>
-    {view.status==="expired"?<a href="/sign-in">{t("Sign in","سجّل دخولك")}</a>:
-      ["error","storage","offline"].includes(view.status) &&
-      <button className="text-action" onClick={retry}><RefreshCw size={16}/>{t("Retry","جرّب تاني")}</button>}
-  </div>;
-  if(!view.data||view.status==="expired")return <main className="workspace p-8">{status}</main>;
-  const local=view.data;
-  const remote=view.remote?.record;
-  const exit=async(confirmation:FormDataEntryValue|null)=>{
-    if(!uid.current || !confirm || busy)return;
-    setBusy(true);setFailure(false);
-    try {
-      const client=browserClient();
-      if(confirm==="delete"){
-        const {data,error}=await client.rpc("olive_delete_account",{p_owner:uid.current,p_confirmation:confirmation});
-        if(error||data!==true)throw new Error();
-      }
-      const {error}=await client.auth.signOut({scope:"local"});
-      if(error&&confirm!=="delete")throw error;
-      await sync.current?.stop(true);
-      await forgetAccount(uid.current);
-      location.replace("/sign-in");
-    } catch {setBusy(false);setFailure(true);}
-  };
-  const actions=<section className="op-panel">
-    <h2>{t("Account","الحساب")}</h2>
-    <div className="op-actions mt-4">
-      <button className="op-secondary" onClick={()=>setConfirm("signout")}><LogOut size={17}/>{t("Sign out","خروج")}</button>
-      <button className="text-action danger" disabled={view.status!=="synced" || view.pending}
-        onClick={()=>setConfirm("delete")}>{t("Delete account","امسح الحساب")}</button>
+  const retry = () => (sync.current ? void sync.current.retry() : location.reload());
+  const status = (
+    <div className="op-actions sync-info">
+      <span role="status" className="subtle">
+        {labels[view.status]}
+      </span>
+      {view.status === "expired" ? (
+        <a href="/sign-in">{t("Sign in", "سجّل دخولك")}</a>
+      ) : (
+        ["error", "storage", "offline"].includes(view.status) && (
+          <button className="text-action" onClick={retry}>
+            <RefreshCw size={16} />
+            {t("Retry", "جرّب تاني")}
+          </button>
+        )
+      )}
     </div>
-  </section>;
-  return <>
-    <Workspace preferences={preferences} data={local} status={status} accountActions={actions}
-      onChange={(patch,replace)=>sync.current?.update(patch,replace)}/>
-    {confirm && <Dialog title={confirm==="delete"?t("Delete account","امسح الحساب"):t("Sign out","تسجيل الخروج")}
-      dismissible={!busy} close={()=>{if(!busy){setConfirm(null);setFailure(false);}}} closeLabel={t("Cancel","إلغاء")}>
-      <form className="op-form" onSubmit={event=>{event.preventDefault();void exit(new FormData(event.currentTarget).get("confirmation"));}}>
-        {confirm==="delete"?<label>{t("This permanently deletes your account and records. Type OlivePace to confirm.","ده هيمسح حسابك وبياناتك نهائي. اكتب OlivePace للتأكيد.")}
-          <input required name="confirmation" pattern="OlivePace" autoComplete="off" dir="ltr"/></label>:
-          <p>{view.pending?t("Your unsent changes will be lost on this device. Sign out anyway?","التغييرات اللي لسه ماتبعتتش هتضيع. تخرج برضه؟"):
-            t("Clear account data on this device and sign out?","تمسح بيانات الجهاز ده وتخرج؟")}</p>}
-        {failure&&<p role="alert">{t("Couldn’t finish. Check your connection and retry.","ماكملتش. راجع الإنترنت وحاول تاني.")}</p>}
-        <button className="op-secondary danger" disabled={busy || (confirm==="delete"&&view.pending)}>{t("Confirm","أكّد")}</button>
-      </form>
-    </Dialog>}
-    {remote && <Dialog title={labels.conflict} dismissible={false} close={()=>{}} closeLabel={t("Choose a version","اختار نسخة")}>
-      <p className="my-4">{t("Both drafts are preserved until you choose. Download either before replacing it.","النسختين موجودين لحد ما تختار. نزّل اللي محتاجه قبل الاستبدال.")}</p>
-      {(["local","server"] as const).map(choice=>{
-        const data=choice==="local"?local:remote;
-        return <section className="op-panel mb-3" key={choice}>
-          <h2>{choice==="local"?t("This device","الجهاز ده"):t("Server","السيرفر")}</h2>
-          <Summary data={data} t={t}/>
-          <div className="op-actions">
-            <button className="text-action" onClick={()=>download("olivepace-"+choice+".json",encodeBackup(data))}>{t("Download","نزّل")}</button>
-            <button className="op-secondary" onClick={()=>sync.current?.resolve(choice)}>{t("Use this version","استخدم النسخة دي")}</button>
-          </div>
-        </section>;
-      })}
-    </Dialog>}
-  </>;
+  );
+  if (clearFailure)
+    return (
+      <main className="p-8" role="alert">
+        {t(
+          "Your account is closed on this device. Clear this site’s storage before sharing the device.",
+          "حسابك اتقفل على الجهاز ده. امسح بيانات الموقع قبل ما تدي الجهاز لحد.",
+        )}
+      </main>
+    );
+  if (!view.data || view.status === "expired") return <main className="workspace p-8">{status}</main>;
+  const local = view.data;
+  const remote = view.remote?.record;
+  const exit = async (confirmation: FormDataEntryValue | null) => {
+    if (!uid.current || !confirm || busy) return;
+    setBusy(true);
+    setFailure(false);
+    try {
+      const client = browserClient();
+      if (confirm === "delete") {
+        const { data, error } = await client.rpc("olive_delete_account", {
+          p_owner: uid.current,
+          p_confirmation: confirmation,
+        });
+        if (error || data !== true) throw new Error();
+      }
+      const { error } = await client.auth.signOut({ scope: "local" });
+      if (error && confirm !== "delete") throw error;
+      await sync.current?.stop(true);
+      try {
+        await forgetAccount(uid.current);
+      } catch {
+        setClearFailure(true);
+        return;
+      }
+      location.replace("/sign-in");
+    } catch {
+      setBusy(false);
+      setFailure(true);
+    }
+  };
+  const actions = (
+    <section className="op-panel">
+      <h2>{t("Account", "الحساب")}</h2>
+      <div className="op-actions mt-4">
+        <button className="op-secondary" onClick={() => setConfirm("signout")}>
+          <LogOut size={17} />
+          {t("Sign out", "خروج")}
+        </button>
+        <button
+          className="text-action danger"
+          disabled={view.status !== "synced" || view.pending}
+          onClick={() => setConfirm("delete")}
+        >
+          {t("Delete account", "امسح الحساب")}
+        </button>
+      </div>
+    </section>
+  );
+  return (
+    <div className="workspace">
+      <Workspace
+        preferences={preferences}
+        data={local}
+        status={status}
+        accountActions={actions}
+        onChange={(patch, replace) => sync.current?.update(patch, replace)}
+      />
+      {confirm && (
+        <Dialog
+          title={confirm === "delete" ? t("Delete account", "امسح الحساب") : t("Sign out", "تسجيل الخروج")}
+          dismissible={!busy}
+          close={() => {
+            if (!busy) {
+              setConfirm(null);
+              setFailure(false);
+            }
+          }}
+          closeLabel={t("Cancel", "إلغاء")}
+        >
+          <form
+            className="op-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void exit(new FormData(event.currentTarget).get("confirmation"));
+            }}
+          >
+            {confirm === "delete" ? (
+              <label>
+                {t(
+                  "This permanently deletes your account and records. Type OlivePace to confirm.",
+                  "ده هيمسح حسابك وبياناتك نهائي. اكتب OlivePace للتأكيد.",
+                )}
+                <input required name="confirmation" pattern="OlivePace" autoComplete="off" dir="ltr" />
+              </label>
+            ) : (
+              <p>
+                {view.pending
+                  ? t(
+                      "Your unsent changes will be lost on this device. Sign out anyway?",
+                      "التغييرات اللي لسه ماتبعتتش هتضيع. تخرج برضه؟",
+                    )
+                  : t("Clear account data on this device and sign out?", "تمسح بيانات الجهاز ده وتخرج؟")}
+              </p>
+            )}
+            {failure && (
+              <p role="alert">
+                {t(
+                  "Couldn’t finish. Check your connection and retry.",
+                  "ماكملتش. راجع الإنترنت وحاول تاني.",
+                )}
+              </p>
+            )}
+            <button
+              className="op-secondary danger"
+              disabled={busy || (confirm === "delete" && view.pending)}
+            >
+              {t("Confirm", "أكّد")}
+            </button>
+          </form>
+        </Dialog>
+      )}
+      {remote && (
+        <Dialog
+          title={labels.conflict}
+          dismissible={false}
+          close={() => {}}
+          closeLabel={t("Choose a version", "اختار نسخة")}
+        >
+          <p className="my-4">
+            {t(
+              "Both drafts are preserved until you choose. Download either before replacing it.",
+              "النسختين موجودين لحد ما تختار. نزّل اللي محتاجه قبل الاستبدال.",
+            )}
+          </p>
+          {(["local", "server"] as const).map((choice) => {
+            const data = choice === "local" ? local : remote;
+            return (
+              <section className="op-panel mb-3" key={choice}>
+                <h2>{choice === "local" ? t("This device", "الجهاز ده") : t("Server", "السيرفر")}</h2>
+                <Summary data={data} t={t} />
+                <div className="op-actions">
+                  <button
+                    className="text-action"
+                    onClick={() => download("olivepace-" + choice + ".json", encodeBackup(data))}
+                  >
+                    {t("Download", "نزّل")}
+                  </button>
+                  <button className="op-secondary" onClick={() => sync.current?.resolve(choice)}>
+                    {t("Use this version", "استخدم النسخة دي")}
+                  </button>
+                </div>
+              </section>
+            );
+          })}
+        </Dialog>
+      )}
+    </div>
+  );
 }

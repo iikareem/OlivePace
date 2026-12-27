@@ -6,9 +6,14 @@ export function publicConfig() {
   try {
     const parsed = new URL(url);
     const local = ["localhost", "127.0.0.1"].includes(parsed.hostname);
-    if (parsed.username || parsed.password || parsed.hostname.endsWith(".invalid") ||
-      (parsed.protocol!=="https:" && !(local && parsed.protocol==="http:"))) return null;
-    return {url:parsed.origin,key};
+    if (
+      parsed.username ||
+      parsed.password ||
+      parsed.hostname.endsWith(".invalid") ||
+      (parsed.protocol !== "https:" && !(local && parsed.protocol === "http:"))
+    )
+      return null;
+    return { url: parsed.origin, key };
   } catch {
     return null;
   }

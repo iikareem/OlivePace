@@ -9,12 +9,14 @@ const worker = new Serwist({
   precacheEntries: PUBLIC_ASSETS,
   clientsClaim: true,
   skipWaiting: false,
-  runtimeCaching: [{
-    matcher:({url,request,sameOrigin})=>sameOrigin && request.mode==="navigate" &&
-      (url.pathname==="/" || url.pathname==="/today"),
-    handler:new NetworkOnly(),
-  }],
-  fallbacks:{entries:[{url:"/offline",matcher:({request})=>request.mode==="navigate"}]},
+  runtimeCaching: [
+    {
+      matcher: ({ url, request, sameOrigin }) =>
+        sameOrigin && request.mode === "navigate" && (url.pathname === "/" || url.pathname === "/today"),
+      handler: new NetworkOnly(),
+    },
+  ],
+  fallbacks: { entries: [{ url: "/offline", matcher: ({ request }) => request.mode === "navigate" }] },
 });
 
 worker.addEventListeners();

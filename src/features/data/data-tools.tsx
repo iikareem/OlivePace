@@ -1,44 +1,111 @@
-import {useState} from "react";
-import {Download,FileUp} from "lucide-react";
-import {Dialog} from "@/components/ui/dialog";
-import {localDay,type Data,type Screen} from "../workspace/model";
-import {decodeBackup,download,encodeBackup,historyCsv} from "./backup";
+import { useState } from "react";
+import { Download, FileUp } from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
+import { localDay, type Data, type Screen } from "../workspace/model";
+import { decodeBackup, download, encodeBackup, historyCsv, restorableItems } from "./backup";
 
-export function DataTools({screen,replace}:{screen:Screen;replace:(record:Data)=>void}){
-  const {t,data,now}=screen;
-  const prefix="olivepace-"+localDay(now);
-  const [file,setFile]=useState<Data|null>(null);
-  const [failed,setFailed]=useState(false);
-  return <section className="op-panel">
-    <h2>{t("Your data","بياناتك")}</h2>
-    <div className="op-actions my-4">
-      <button className="op-secondary" onClick={()=>download(prefix+".csv",historyCsv(data))}>
-        <Download size={16}/>{t("History CSV","سجل CSV")}</button>
-      <button className="op-secondary" onClick={()=>download(prefix+".json",encodeBackup(data))}>
-        <Download size={16}/>{t("Backup JSON","نسخة JSON")}</button>
-    </div>
-    <label className="op-stack">
-      <span className="op-row"><FileUp size={17}/>{t("Preview a JSON backup","راجع نسخة احتياطية")}</span>
-      <input type="file" className="op-input" accept=".json,application/json" disabled={!!data.clock} onChange={async e=>{
-        const source=e.target.files?.[0];e.target.value="";
-        if(!source)return;
-        setFailed(false);
-        try {
-          if(source.size>20*1024*1024)throw new Error();
-          setFile(decodeBackup(await source.text()));
-        } catch {setFailed(true);}
-      }}/>
-    </label>
-    {data.clock && <p className="subtle">{t("Finish the timer before restoring.","خلّص المؤقت قبل الاسترجاع.")}</p>}
-    {failed && <p role="alert">{t("Check the backup format, links and file size (20 MB maximum).","راجع صيغة النسخة والروابط والحجم (لحد ٢٠ ميجا).")}</p>}
-    {file && <Dialog title={t("Review backup","راجع النسخة")} close={()=>setFile(null)} closeLabel={t("Close","اقفل")}>
-      <p className="my-4">{file.tasks.length} {t("tasks","مهام")} · {file.habits.length} {t("habits","عادات")} · {file.goals.length} {t("goals","أهداف")} · {file.history.length} {t("sessions","جلسات")}</p>
-      <p>{t("This replaces the entire current workspace. Download a backup of your current data first.","ده هيستبدل كل البيانات الحالية. نزّل نسخة من بياناتك الأول.")}</p>
-      <div className="op-actions mt-4">
-        <button className="op-secondary" onClick={()=>download(prefix+"-before-restore.json",encodeBackup(data))}>{t("Back up current data","نزّل بياناتك الحالية")}</button>
-        <button className="text-action danger" disabled={!!data.clock} onClick={()=>{replace(file);setFile(null);}}>
-          {t("Replace with backup","استبدل بالنسخة")}</button>
+export function DataTools({ screen, replace }: { screen: Screen; replace: (record: Data) => void }) {
+  const { t, data, now } = screen;
+  const prefix = "olivepace-" + localDay(now);
+  const [file, setFile] = useState<Data | null>(null);
+  const [failed, setFailed] = useState(false);
+  const inventory = file ? restorableItems(file, data.inventory) : [];
+  return (
+    <section className="op-panel">
+      <h2>{t("Your data", "بياناتك")}</h2>
+      <div className="op-actions my-4">
+        <button className="op-secondary" onClick={() => download(prefix + ".csv", historyCsv(data))}>
+          <Download size={16} />
+          {t("History CSV", "سجل CSV")}
+        </button>
+        <button className="op-secondary" onClick={() => download(prefix + ".json", encodeBackup(data))}>
+          <Download size={16} />
+          {t("Backup JSON", "نسخة JSON")}
+        </button>
       </div>
-    </Dialog>}
-  </section>;
+      <label className="op-stack">
+        <span className="op-row">
+          <FileUp size={17} />
+          {t("Preview a JSON backup", "راجع نسخة احتياطية")}
+        </span>
+        <input
+          type="file"
+          className="op-input"
+          accept=".json,application/json"
+          disabled={!!data.clock}
+          onChange={async (e) => {
+            const source = e.target.files?.[0];
+            e.target.value = "";
+            if (!source) return;
+            setFailed(false);
+            try {
+              if (source.size > 20 * 1024 * 1024) throw new Error();
+              setFile(decodeBackup(await source.text()));
+            } catch {
+              setFailed(true);
+            }
+          }}
+        />
+      </label>
+      {data.clock && (
+        <p className="subtle">{t("Finish the timer before restoring.", "خلّص المؤقت قبل الاسترجاع.")}</p>
+      )}
+      {failed && (
+        <p role="alert">
+          {t(
+            "Check the backup format, links and file size (20 MB maximum).",
+            "راجع صيغة النسخة والروابط والحجم (لحد ٢٠ ميجا).",
+          )}
+        </p>
+      )}
+      {file && (
+        <Dialog
+          title={t("Review backup", "راجع النسخة")}
+          close={() => setFile(null)}
+          closeLabel={t("Close", "اقفل")}
+        >
+          <p className="my-4">
+            {file.tasks.length} {t("tasks", "مهام")} · {file.habits.length} {t("habits", "عادات")} ·{" "}
+            {file.goals.length} {t("goals", "أهداف")} · {file.history.length} {t("sessions", "جلسات")}
+          </p>
+          {inventory.length < file.inventory.length && (
+            <p role="alert">
+              {t(
+                "Some cosmetics cost more than the restored XP allows. They won’t be imported.",
+                "في أشكال تكلفتها أعلى من الرصيد بعد الاسترجاع. مش هنضيفها.",
+              )}
+            </p>
+          )}
+          <p>
+            {t(
+              "This replaces the entire current workspace. Download a backup of your current data first.",
+              "ده هيستبدل كل البيانات الحالية. نزّل نسخة من بياناتك الأول.",
+            )}
+          </p>
+          <div className="op-actions mt-4">
+            <button
+              className="op-secondary"
+              onClick={() => download(prefix + "-before-restore.json", encodeBackup(data))}
+            >
+              {t("Back up current data", "نزّل بياناتك الحالية")}
+            </button>
+            <button
+              className="text-action danger"
+              disabled={!!data.clock}
+              onClick={() => {
+                replace({
+                  ...file,
+                  inventory,
+                  pot: file.pot && inventory.includes(file.pot) ? file.pot : undefined,
+                });
+                setFile(null);
+              }}
+            >
+              {t("Replace with backup", "استبدل بالنسخة")}
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </section>
+  );
 }

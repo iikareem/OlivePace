@@ -4,5 +4,5 @@ import { Account } from "@/features/sync/account";
 export const dynamic = "force-static";
 
 export default function OfflinePage() {
-  return <Account preferences={{locale:"en",theme:"system"}} />;
+  return <Account preferences={{ locale: "en", theme: "system" }} />;
 }

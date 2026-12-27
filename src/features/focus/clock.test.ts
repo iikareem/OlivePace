@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  breakMinutes, changeTarget, createClock, elapsed, pauseClock,
-  readClock, resumeClock, switchTask, type Mode,
+  breakMinutes,
+  changeTarget,
+  createClock,
+  elapsed,
+  pauseClock,
+  readClock,
+  resumeClock,
+  switchTask,
+  type Mode,
 } from "./clock";
 
 const start = (mode: Mode = "pomodoro") =>
@@ -14,8 +21,9 @@ describe("focus clock", () => {
     const switched = switchTask(resumeClock(paused, 900_000), "b", 1_200_000);
     const restored = JSON.parse(JSON.stringify(switched));
     expect(readClock(restored, 1_800_000)).toMatchObject({ reached: true, elapsed: 1_500_000 });
-    expect(pauseClock(restored, 1_900_000).intervals.map(i => i.to - i.from))
-      .toEqual([600_000, 300_000, 600_000]);
+    expect(pauseClock(restored, 1_900_000).intervals.map((i) => i.to - i.from)).toEqual([
+      600_000, 300_000, 600_000,
+    ]);
   });
 
   it("does not discard focus when a target shrinks or count time spent deciding", () => {
@@ -29,7 +37,9 @@ describe("focus clock", () => {
   it("counts up without limits and suggests a capped Flowtime break", () => {
     for (const mode of ["stopwatch", "flowtime"] as const) {
       expect(readClock(start(mode), 10_800_000)).toMatchObject({
-        elapsed: 10_800_000, remaining: null, reached: false,
+        elapsed: 10_800_000,
+        remaining: null,
+        reached: false,
       });
     }
     expect(breakMinutes("flowtime", 301_000, 0)).toBe(2);

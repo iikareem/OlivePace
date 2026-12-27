@@ -5,6 +5,12 @@ create table olivepace.preferences (
   user_id uuid primary key references public.profiles on delete cascade,
   settings jsonb not null check(jsonb_typeof(settings)='object')
 );
+create table olivepace.devices (
+  user_id uuid references public.profiles on delete cascade,
+  id uuid, alerts boolean not null, last_seen timestamptz not null default now(),
+  primary key(user_id,id)
+);
+
 create table olivepace.sync_operations (
   user_id uuid references public.profiles on delete cascade,
   operation_id uuid not null,
@@ -114,12 +120,22 @@ begin
 end;
 $$;
 
-create function public.olive_read() returns jsonb
-language plpgsql stable security definer set search_path='' as $$
+create function public.olive_read(
+  p_since bigint default null,p_owner uuid default null,p_device uuid default null,p_alerts boolean default null
+) returns jsonb
+language plpgsql security definer set search_path='' as $$
 declare actor uuid:=auth.uid(); version bigint; doc jsonb;
 begin
-  select revision into strict version from public.profiles where user_id=actor;
-  select settings into doc from olivepace.preferences where user_id=actor;
+  if actor is null or (p_owner is not null and p_owner<>actor) then raise exception 'Account mismatch'; end if;
+  select revision into strict version from public.profiles where user_id=actor for share;
+  if p_device is not null and p_alerts is not null then
+    insert into olivepace.devices as device(user_id,id,alerts) values(actor,p_device,p_alerts)
+    on conflict(user_id,id) do update set alerts=excluded.alerts,last_seen=now()
+      where device.alerts<>excluded.alerts or device.last_seen<now()-interval '1 day';
+  end if;
+  if p_since is distinct from version then
+    select settings into doc from olivepace.preferences where user_id=actor;
+  end if;
   if doc is not null then
     doc:=doc || jsonb_build_object(
       'tasks',olivepace.records(actor,'olivepace.tasks'),
@@ -169,7 +185,7 @@ begin
 end;
 $$;
 
-create function public.olive_commit(p_owner uuid,p_revision bigint,p_operation uuid,p_record jsonb)
+create function public.olive_commit(p_owner uuid,p_revision bigint,p_operation uuid,p_record jsonb,p_fields text[] default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare actor uuid:=auth.uid(); version bigint; prior bigint; settings jsonb; sessions jsonb;
 begin
@@ -178,6 +194,12 @@ begin
   select revision into prior from olivepace.sync_operations where user_id=actor and operation_id=p_operation;
   if prior is not null then return jsonb_build_object('status','replay','revision',prior); end if;
   if p_revision is distinct from version then return jsonb_build_object('status','conflict','revision',version); end if;
+  -- Unset optional properties are named in p_fields but absent from the JSON patch.
+  if p_fields is not null then
+    if version=0 or not (p_fields @> array(select jsonb_object_keys(p_record)))
+      then raise exception 'Invalid patch'; end if;
+    p_record:=((public.olive_read()->'record')-p_fields) || p_record;
+  end if;
   version:=version+1;
   if jsonb_typeof(p_record) is distinct from 'object' or not (p_record ?& array['clock','history','profile','home','daily']) or
     jsonb_typeof(p_record->'clock') not in ('null','object') or jsonb_typeof(p_record->'history')<>'array' or
@@ -222,6 +244,25 @@ begin
 end;
 $$;
 
+-- Read-only projections retain snapshot names and avoid a second source of truth.
+create view olivepace.categories with (security_invoker=true) as
+  select distinct user_id,kind,name from (
+    select user_id,'task' kind,payload->>'category' as name from olivepace.tasks
+    union all select user_id,'task',category from olivepace.session_intervals
+    union all select user_id,'activity',payload->>'activity' from olivepace.focus_profiles
+    union all select user_id,'activity',payload->>'activity' from olivepace.sessions
+    union all select user_id,'activity',settings->'profile'->>'activity' from olivepace.preferences
+  ) labels where nullif(btrim(name),'') is not null;
+create view olivepace.dashboard_layouts with (security_invoker=true) as
+  select user_id,layout.key as viewport,layout.value as widgets
+    from olivepace.preferences cross join lateral jsonb_each(settings->'layouts') layout;
+create view olivepace.reviews with (security_invoker=true) as
+  select user_id,split_part(r.key,'-',1) as period,
+    substring(r.key from '[0-9]{4}-[0-9]{2}-[0-9]{2}')::date as period_start,
+    r.value as reflection,settings->'reviews'->>(r.key||'-next') as next_step
+    from olivepace.preferences cross join lateral jsonb_each_text(settings->'reviews') r
+    where r.key not like '%-next';
+
 -- No direct client grants to private relations, including after a future schema exposure.
 do $$
 declare relation regclass;
@@ -235,6 +276,6 @@ end;
 $$;
 revoke all on all tables in schema olivepace from public,anon,authenticated;
 revoke all on all functions in schema olivepace from public,anon,authenticated;
-revoke all on function public.olive_read(), public.olive_commit(uuid,bigint,uuid,jsonb) from public,anon,authenticated;
-grant execute on function public.olive_read(), public.olive_commit(uuid,bigint,uuid,jsonb) to authenticated;
+revoke all on function public.olive_read(bigint,uuid,uuid,boolean), public.olive_commit(uuid,bigint,uuid,jsonb,text[]) from public,anon,authenticated;
+grant execute on function public.olive_read(bigint,uuid,uuid,boolean), public.olive_commit(uuid,bigint,uuid,jsonb,text[]) to authenticated;
 commit;
