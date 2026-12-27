@@ -9,12 +9,13 @@
   "packageManager": "npm@11.13.0",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/build-worker.mjs",
     "start": "next start",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "python tests/e2e/preview.py"
+    "test:e2e": "python tests/e2e/preview.py",
+    "test:pwa": "python tests/e2e/pwa.py"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
@@ -26,7 +27,9 @@
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "tailwind-merge": "3.7.3"
+    "serwist": "9.6.0",
+    "tailwind-merge": "3.7.3",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",
@@ -36,6 +39,7 @@
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "postcss": "8.5.35",

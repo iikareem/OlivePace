@@ -1,11 +1,6 @@
 """Target the development preview using a temporary, isolated Chrome profile."""
 
-import os
-import sys
-
-os.environ["SE_AVOID_STATS"] = "true"
-
-from selenium import webdriver
+from browser import run
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 
@@ -37,19 +32,5 @@ def smoke(driver, port):
     print("PASS  Three timers, navigation and paused reload")
 
 
-def main():
-    options = webdriver.ChromeOptions()
-    options.add_argument("--headless=new")
-    options.add_argument("--window-size=1280,900")
-    options.add_argument("--disable-background-networking")
-    try:
-        with webdriver.Chrome(options=options) as driver:
-            smoke(driver, int(os.environ.get("OLIVEPACE_PORT", "3000")))
-    except Exception as exc:
-        message = str(exc).strip().splitlines()
-        print("FAIL ", type(exc).__name__, message[0][:160] if message else "Timed out")
-        sys.exit(1)
-
-
 if __name__ == "__main__":
-    main()
+    run(smoke, 3000)

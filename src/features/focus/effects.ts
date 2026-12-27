@@ -1,3 +1,4 @@
+import { currentTime } from "../sync/clock-source";
 import { useEffect, useEffectEvent } from "react";
 import { type Screen } from "../workspace/model";
 import { pauseClock, readClock, resumeClock, totalTime } from "./clock";
@@ -9,8 +10,8 @@ export function useFocusEffects({data,update,t,go,now:renderTime}:Screen) {
   const due = clock && clock.since!==null && clock.target!==null
     ? clock.since+clock.target-totalTime(clock.intervals) : null;
   const onBoundary = useEffectEvent((time:number)=>{
-    if(!clock || !readClock(clock,Date.now()).reached) return;
-    const now=Date.now();
+    if(!clock || !readClock(clock,currentTime()).reached) return;
+    const now=currentTime();
     if(now-time>2000)return;
     if(data.notifications && "Notification" in window && Notification.permission==="granted"){
       try { new Notification("OlivePace",{body:clock.phase==="focus"?t("Focus time is up.","وقت التركيز خلص."):t("Break is over.","الراحة خلصت."), tag:clock.id}); } catch { /* Some mobile browsers require push support. */ }
@@ -20,8 +21,8 @@ export function useFocusEffects({data,update,t,go,now:renderTime}:Screen) {
   });
 
   useEffect(()=>{
-    if(due===null || due<Date.now()) return;
-    const id=window.setTimeout(()=>onBoundary(due), Math.max(0,due-Date.now())+25);
+    if(due===null || due<currentTime()) return;
+    const id=window.setTimeout(()=>onBoundary(due), Math.max(0,due-currentTime())+25);
     return ()=>clearTimeout(id);
   },[due]);
 
@@ -32,7 +33,7 @@ export function useFocusEffects({data,update,t,go,now:renderTime}:Screen) {
     if(event.code==="KeyF") {event.preventDefault();go("focus");}
     if(event.code!=="KeyP") return;
     event.preventDefault();
-    const now=Date.now();
+    const now=currentTime();
     if(!clock)update(startFocus(data,data.selected,now));
     else if(!readClock(clock,now).reached)update({clock:clock.since===null?resumeClock(clock,now):pauseClock(clock,now)});
   });

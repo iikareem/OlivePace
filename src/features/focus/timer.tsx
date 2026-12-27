@@ -1,3 +1,4 @@
+import { currentTime } from "../sync/clock-source";
 import { useState } from "react";
 import { Check, Coffee, Pause, Play, Plus, SlidersHorizontal } from "lucide-react";
 import { ProfileEditor } from "./profile";
@@ -23,7 +24,7 @@ export function Timer({screen, large=false}: {screen: Screen; large?: boolean}) 
   const modes = {pomodoro:t("Pomodoro","بومودورو"), stopwatch:t("Stopwatch","ساعة إيقاف"), flowtime:t("Flowtime","تدفّق")};
   const active = data.tasks.filter(task => !task.archived && (!task.done || task.id === selected));
   const start = () => {
-    const at = Date.now();
+    const at = currentTime();
     if (!clock) update(startFocus(data, selected, at));
     else update({clock:state?.running ? pauseClock(clock,at) : resumeClock(clock,at)});
   };
@@ -45,7 +46,7 @@ export function Timer({screen, large=false}: {screen: Screen; large?: boolean}) 
     {!rest && <select className="task-picker" aria-label={t("Current task","المهمة الحالية")} value={selected ?? ""}
       onChange={e=>{
         const id = e.target.value || null;
-        update(clock ? startFocus(data,id,Date.now()) : {selected:id});
+        update(clock ? startFocus(data,id,currentTime()) : {selected:id});
       }}>
       <option value="">{t("Focus without a task","ركّز من غير مهمة")}</option>
       {active.map(task=><option key={task.id} value={task.id}>{nameOf(task, locale)}</option>)}
@@ -67,19 +68,19 @@ export function Timer({screen, large=false}: {screen: Screen; large?: boolean}) 
       {!reached && <button className="op-primary" onClick={start}>
         {state?.running ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}{status}
       </button>}
-      {reached && !rest && <button className="op-primary" onClick={()=>update(finishFocus(data,Date.now(),true))}>
+      {reached && !rest && <button className="op-primary" onClick={()=>update(finishFocus(data,currentTime(),true))}>
         <Coffee size={18}/>{t("Start break","ابدأ الراحة")}</button>}
       {clock && <button className={rest && reached ? "op-primary" : "op-secondary"}
-        onClick={()=>update(finishFocus(data,Date.now()))}>
+        onClick={()=>update(finishFocus(data,currentTime()))}>
         <Check size={17}/>{rest ? (reached ? t("End break","انهي الراحة") : t("Skip break","تخطّى الراحة")) : t("Finish","إنهاء")}
       </button>}
-      {clock && countdown && <button className="op-secondary" onClick={()=>update(extend(data,5,Date.now()))}>
+      {clock && countdown && <button className="op-secondary" onClick={()=>update(extend(data,5,currentTime()))}>
         <Plus size={15}/>{t("5 min","٥ دقايق")}</button>}
-      {reached && !rest && <button className="text-action" onClick={()=>update(overtime(data,Date.now()))}>
+      {reached && !rest && <button className="text-action" onClick={()=>update(overtime(data,currentTime()))}>
         {t("Start overtime","ابدأ وقت إضافي")}</button>}
     </div>
     {!clock && suggestion>0 && <div className="op-actions justify-center">
-      <button className="text-action" onClick={()=>update({clock:createClock(mode,"break",suggestion,null,Date.now()),suggestion:0})}>
+      <button className="text-action" onClick={()=>update({clock:createClock(mode,"break",suggestion,null,currentTime()),suggestion:0})}>
         <Coffee size={16}/>{t("Take a break","خد راحة")} · {suggestion} {t("min","د")}</button>
       <button className="text-action" onClick={()=>update({suggestion:0})}>{t("Skip","تخطّى")}</button>
     </div>}
@@ -97,7 +98,7 @@ export function Timer({screen, large=false}: {screen: Screen; large?: boolean}) 
       <form className="op-form" onSubmit={e=>{
         e.preventDefault();
         const values = new FormData(e.currentTarget);
-        if(clock?.target) update({clock:changeTarget(clock, Number(values.get("current")), Date.now())});
+        if(clock?.target) update({clock:changeTarget(clock, Number(values.get("current")), currentTime())});
         close();
       }}>
         {clock?.target && <label>{t("Current timer length in minutes","مدة المؤقت الحالي بالدقايق")}

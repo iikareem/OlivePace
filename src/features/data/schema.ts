@@ -1,0 +1,84 @@
+import {z} from "zod";
+import type {Data} from "../workspace/model";
+
+const id=z.string().regex(/^[A-Za-z0-9_-]{1,70}$/);
+const day=z.iso.date().refine(d=>d>="1900-01-01"&&d<="9998-12-31");
+const optionalDay=z.union([day,z.literal("")]);
+const stamp=z.int().min(0).max(253370764799000);
+const label=z.string().trim().min(1).max(180);
+const category=z.string().max(60);
+const named={id,title:label,ar:label.optional()};
+const bool=z.boolean();
+const distinct=<T>(values:T[])=>new Set(values).size===values.length;
+const refs=z.array(id).refine(distinct);
+const dates=z.array(day).refine(distinct);
+const mode=z.enum(["pomodoro","stopwatch","flowtime"]);
+const minutes=z.int().positive().max(1440);
+const profile=z.strictObject({
+  ...named,mode,duration:minutes,short:minutes,long:minutes,rounds:z.int().min(1).max(12),
+  autoBreak:bool,autoFocus:bool,activity:category,
+  style:z.enum(["circular","digital","minimal","bar"]),accent:z.string().regex(/^(#[\da-fA-F]{6})?$/),
+  background:z.enum(["plain","morning","evening"]),sound:z.enum(["off","rain","brown"]),
+});
+const span=z.strictObject({from:stamp,to:stamp,taskId:id.nullable(),category:category.optional()})
+  .refine(i=>i.to>i.from && i.to-i.from<=366*86400000);
+const spans=z.array(span).refine(items=>items.every((item,i)=>i===0 || item.from>=items[i-1]!.to));
+const task=z.strictObject({
+  ...named,done:bool,date:optionalDay,minutes:z.int().min(0).max(100000),priority:z.int().min(0).max(2),
+  category,parent:id.optional(),habits:refs.optional(),goals:refs.optional(),completed:day.optional(),
+  repeat:z.enum(["daily","weekly"]).optional(),template:id.optional(),occurrence:day.optional(),
+  queued:bool.optional(),archived:bool.optional(),dueTime:z.string().regex(/^([0-2]\d:[0-5]\d)?$/).optional(),
+});
+const habit=z.strictObject({
+  ...named,days:z.array(z.int().min(0).max(6)).min(1).max(7).refine(distinct),
+  target:z.int().min(1).max(7),checks:dates,rest:dates,since:day,archived:bool.optional(),
+}).refine(h=>h.days.length>=h.target);
+const session=z.strictObject({
+  id,mode:z.union([mode,z.literal("manual")]),intervals:spans,day,finished:stamp,habitIds:refs.optional(),
+  note:z.string().max(1000).optional(),rating:z.int().min(1).max(5).optional(),activity:category.optional(),
+}).refine(e=>e.intervals.length>0 && e.intervals.at(-1)?.to===e.finished);
+const clock=z.strictObject({
+  id,mode,phase:z.enum(["focus","break"]),started:stamp,since:stamp.nullable(),
+  target:z.number().positive().nullable(),taskId:id.nullable(),intervals:spans,
+  overtime:bool.optional(),settings:profile.optional(),activity:category.optional(),category:category.optional(),
+});
+const widgets=z.array(z.strictObject({
+  id:z.enum(["timer","daily","tasks","habits","goals"]),hidden:bool,large:bool,
+})).length(5).refine(items=>distinct(items.map(i=>i.id))&&items.some(i=>!i.hidden));
+const locale=z.enum(["en","ar-EG"]);
+
+export const dataSchema=z.strictObject({
+  tasks:z.array(task), habits:z.array(habit),
+  goals:z.array(z.strictObject({...named,due:optionalDay,done:bool,
+    milestones:z.array(z.strictObject({...named,done:bool}))})),
+  history:z.array(session),clock:clock.nullable(),rounds:z.int().nonnegative(),selected:id.nullable(),
+  suggestion:z.int().nonnegative().max(1440),daily:z.int().min(0).max(1440),
+  profile, profiles:z.array(profile),oneOff:profile.optional(),defaults:profile.optional(),
+  inbox:z.array(z.strictObject(named)),
+  blocks:z.array(z.strictObject({...named,from:stamp,to:stamp,taskId:id.optional()}).refine(b=>b.to>b.from)),
+  reviews:z.record(z.string().regex(/^(week|month)-\d{4}-\d\d-\d\d(-next)?$/),z.string().max(2000)),
+  home:z.enum(["today","focus"]),rewards:z.enum(["off","minimal","full"]),
+  companion:label,inventory:refs,notifications:bool,shortcuts:bool.optional(),pot:id.optional(),
+  weekLocale:locale.optional(),dismissedDay:day.optional(),
+  layouts:z.strictObject({desktop:widgets.optional(),phone:widgets.optional()}).optional(),
+  language:locale.optional(),theme:z.enum(["light","dark","system"]).optional(),
+  zone:z.string().max(80).optional(),
+}).refine(validLinks,"Invalid reference, duplicate ID or overlapping time");
+
+function validLinks(d:Data) {
+  const tasks=new Map(d.tasks.map(t=>[t.id,t]));
+  const habits=new Set(d.habits.map(h=>h.id));
+  const goals=new Set(d.goals.map(g=>g.id));
+  const sessions=d.clock?[...d.history,d.clock]:d.history;
+  const lists=[d.tasks,d.habits,d.goals,d.goals.flatMap(g=>g.milestones),sessions,d.inbox,d.profiles,d.blocks];
+  if(!lists.every(list=>distinct(list.map(item=>item.id))))return false;
+  if((d.selected && !tasks.has(d.selected)) || (d.clock?.taskId&&!tasks.has(d.clock.taskId)))return false;
+  if(d.blocks.some(b=>b.taskId&&!tasks.has(b.taskId)))return false;
+  if(d.tasks.some(t=> (t.parent && (!tasks.has(t.parent)||tasks.get(t.parent)?.parent)) ||
+    (t.template && (!tasks.has(t.template)||!t.occurrence)) || t.habits?.some(id=>!habits.has(id)) ||
+    t.goals?.some(id=>!goals.has(id))))return false;
+  if(!distinct(d.tasks.filter(t=>t.template).map(t=>t.template+"/"+t.occurrence)))return false;
+  if(d.history.some(s=>s.habitIds?.some(id=>!habits.has(id))))return false;
+  const intervals=sessions.flatMap(s=>s.intervals).sort((a,b)=>a.from-b.from);
+  return intervals.every((item,i)=>(!item.taskId||tasks.has(item.taskId)) && (i===0||item.from>=intervals[i-1]!.to));
+}

@@ -1,3 +1,4 @@
+import { currentTime } from "../sync/clock-source";
 import {useState} from "react";
 import {CalendarPlus, ChevronLeft, ChevronRight, Play, Plus, Trash2} from "lucide-react";
 import {Dialog} from "@/components/ui/dialog";
@@ -67,7 +68,7 @@ function Agenda({screen}:{screen:Screen}) {
       <button className="item-copy item-link" onClick={()=>setEdit(b)}>
         <bdi className="meta">{time(b.from)} – {time(b.to)}</bdi>{b.title}
       </button>
-      <button className="icon-button" aria-label={t("Start focus","ابدأ التركيز")} onClick={()=>{update(startFocus(data,b.taskId??null,Date.now()));go("focus")}}><Play size={16}/></button>
+      <button className="icon-button" aria-label={t("Start focus","ابدأ التركيز")} onClick={()=>{update(startFocus(data,b.taskId??null,currentTime()));go("focus")}}><Play size={16}/></button>
     </div>)}
     {data.tasks.filter(task=>task.date===day&&!task.done&&!task.archived).map(task=>
       <div className="list-line" key={task.id}><div className="item-copy">{nameOf(task,locale)}</div>

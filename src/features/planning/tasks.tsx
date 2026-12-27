@@ -1,3 +1,4 @@
+import { currentTime } from "../sync/clock-source";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Check, Flag, ListPlus, Play, Plus, Trash2 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
@@ -106,7 +107,7 @@ export function TaskList({screen,today=false,queue=false}: {screen:Screen;today?
             actual>0 && actual+t(" min focused"," د تركيز"),(full || task.date<day) && task.date,task.dueTime].filter(Boolean).join(" · ")}</span>
         </button>
         {!task.done && <button className="icon-button task-play" aria-label={t("Focus on ","ركّز على ")+nameOf(task,locale)}
-          onClick={()=>{ update(startFocus(data,task.id,Date.now())); if(!today)go("focus"); }}>
+          onClick={()=>{ update(startFocus(data,task.id,currentTime())); if(!today)go("focus"); }}>
           <Play size={16} fill={task.id===data.clock?.taskId?"currentColor":"none"}/>
         </button>}
         {full && <div className="task-tools">

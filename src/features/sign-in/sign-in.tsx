@@ -6,6 +6,7 @@ import { ArrowRight, LockKeyhole, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { directionFor, preferenceCookies, type Preferences } from "@/lib/preferences";
+import { AuthForm } from "./auth-form";
 import { copy } from "./copy";
 import { PreferencesBar } from "./preferences-bar";
 
@@ -17,7 +18,9 @@ function savePreference<K extends keyof Preferences>(
   document.cookie = `${preferenceCookies[key]}=${value}; Path=/; Max-Age=31536000; SameSite=Lax`;
 }
 
-export function SignIn({ initialPreferences }: { initialPreferences: Preferences }) {
+export function SignIn({ initialPreferences, connected, callbackFailed }: {
+  initialPreferences: Preferences; connected: boolean; callbackFailed: boolean;
+}) {
   const [locale, setLocale] = useState(initialPreferences.locale);
   const [theme, setTheme] = useState(initialPreferences.theme);
   const text = copy[locale];
@@ -63,6 +66,7 @@ export function SignIn({ initialPreferences }: { initialPreferences: Preferences
           </h1>
           <p className="mt-2 leading-relaxed text-secondary">{text.introduction}</p>
 
+          {connected ? <AuthForm locale={locale} callbackFailed={callbackFailed}/> : <>
           <fieldset disabled aria-describedby="preview-note" className="mt-8">
             <label htmlFor="email" className="block text-sm font-semibold">
               {text.email}
@@ -105,6 +109,7 @@ export function SignIn({ initialPreferences }: { initialPreferences: Preferences
             <LockKeyhole size={15} aria-hidden="true" className="shrink-0" />
             {text.unavailable}
           </p>
+          </>}
         </section>
       </main>
     </div>

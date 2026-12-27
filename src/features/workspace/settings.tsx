@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {type ReactNode, useState} from "react";
 import {ArrowDown, ArrowUp, Bell, Check, SlidersHorizontal} from "lucide-react";
 import {ProfileEditor} from "../focus/profile";
 import {reorder} from "../planning/planning";
@@ -76,6 +76,6 @@ export function Preferences({screen}:{screen:Screen}){
   </section>;
 }
 
-export function SettingsPage({screen}:{screen:Screen}){
-  return <div className="today-grid items-start"><Preferences screen={screen}/><LayoutOptions screen={screen}/></div>;
+export function SettingsPage({screen,children}:{screen:Screen;children:ReactNode}){
+  return <div className="today-grid items-start"><Preferences screen={screen}/><LayoutOptions screen={screen}/>{children}</div>;
 }

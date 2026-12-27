@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { requestPreferences } from "@/lib/request-preferences";
-import { Workspace } from "@/features/workspace/workspace";
+import { Preview } from "@/features/workspace/preview";
 
 export default async function PreviewPage() {
   if (process.env.NODE_ENV !== "development") notFound();
-  return <Workspace preferences={await requestPreferences()} preview />;
+  return <Preview preferences={await requestPreferences()} />;
 }

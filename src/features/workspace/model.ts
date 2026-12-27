@@ -24,6 +24,7 @@ export type Profile = Named & {
 export type Block = Named & { from: number; to: number; taskId?: string };
 export type Widget = { id:"timer"|"daily"|"tasks"|"habits"|"goals";hidden:boolean;large:boolean };
 export type Data = {
+  language?:Locale;theme?: "light"|"dark"|"system";zone?:string;
   layouts?: Partial<Record<"desktop"|"phone",Widget[]>>;
   tasks: Task[]; habits: Habit[]; goals: Goal[]; history: Entry[];
   clock: Clock | null; rounds: number; selected: string | null; suggestion: number;

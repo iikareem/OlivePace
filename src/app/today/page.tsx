@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
+import { requestPreferences } from "@/lib/request-preferences";
+import { verifiedUser } from "@/lib/supabase/server";
+import { Account } from "@/features/sync/account";
 
-export default function TodayPage() {
-  // No session can be verified until M1.2. Never trust a client-side flag.
-  redirect("/sign-in");
+export default async function TodayPage() {
+  const owner = await verifiedUser();
+  if (!owner) redirect("/sign-in");
+  return <Account owner={owner} preferences={await requestPreferences()} />;
 }

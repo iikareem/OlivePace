@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { CalendarDays, ChartNoAxesColumn, CheckCheck, ChevronRight, Ellipsis, FlaskConical, Leaf, Settings, Sun, Target, Timer as TimerIcon } from "lucide-react";
 import { PreferencesBar } from "../sign-in/preferences-bar";
 import { directionFor, type Preferences, preferenceCookies } from "@/lib/preferences";
@@ -19,10 +19,10 @@ import { Garden } from "../garden/garden";
 import { Reports } from "../reports/reports";
 import { Today } from "./today";
 import { pages, type Data, type Page, type Screen } from "./model";
-import { sampleData } from "./sample";
+import { currentTime } from "../sync/clock-source";
+import { DataTools } from "../data/data-tools";
 import "./workspace.css";
 
-const previewKey = "olivepace:preview:v1";
 const icons = {today:Sun, focus:TimerIcon, plan:CalendarDays,habits:CheckCheck,goals:Target,
   insights:ChartNoAxesColumn,garden:Leaf,settings:Settings};
 
@@ -30,43 +30,46 @@ function locationPage(home:Page) {
   return pages.find(key=>key===location.hash.slice(1)) ?? home;
 }
 
-export function Workspace({preferences,preview}:{preferences:Preferences;preview:boolean}) {
-  const [data,setData] = useState<Data | null>(null);
-  const [now,setNow] = useState(0);
-  const [page,setPage] = useState<Page>("today");
+type WorkspaceProps = {
+  data: Data;
+  preferences: Preferences;
+  preview?: boolean;
+  onChange: (patch:Partial<Data>,replace?:boolean)=>void;
+  status?: ReactNode;
+  accountActions?: ReactNode;
+};
+
+export function Workspace({preferences,preview=false,data,onChange,status,accountActions}: WorkspaceProps) {
+  const [now,setNow] = useState(currentTime);
+  const [page,setPage] = useState<Page>(()=>locationPage(data.home));
   const [more,setMore] = useState(false);
-  const [failed,setFailed] = useState(false);
-  const [{locale,theme},setPreferences] = useState(preferences);
+  const locale = data.language ?? preferences.locale;
+  const theme = data.theme ?? preferences.theme;
   const t = (en:string,ar:string) => locale==="en"?en:ar;
+  const day=localDay(now);
+  const home = data.home;
+  const running = data.clock?.since != null;
+  useEffect(()=>{
+    document.documentElement.dir=directionFor(locale);
+    document.documentElement.lang=locale;
+    document.documentElement.dataset.theme=theme;
+    document.cookie=preferenceCookies.locale+"="+locale+"; Path=/; Max-Age=31536000; SameSite=Lax";
+    document.cookie=preferenceCookies.theme+"="+theme+"; Path=/; Max-Age=31536000; SameSite=Lax";
+  },[locale,theme]);
 
   useEffect(()=>{
-    if (!preview || process.env.NODE_ENV!=="development") return;
-    const load = () => {
-      const time = Date.now();
-      try {
-        const raw = localStorage.getItem(previewKey);
-        const record: Data = raw ? JSON.parse(raw) : sampleData(time);
-        const tasks=recurring(record.tasks,localDay(time));
-        const changed=tasks!==record.tasks;
-        record.tasks=tasks;
-        if(!raw || changed) localStorage.setItem(previewKey,JSON.stringify(record));
-        setData(record);
-        setPage(locationPage(record.home));
-      } catch {
-        setData(sampleData(time));setFailed(true);
-      }
-      setNow(time);
-    };
-    load();
-    const sync = (e:StorageEvent)=>{ if(e.key===previewKey)load(); };
-    window.addEventListener("storage",sync);
-    return ()=>window.removeEventListener("storage",sync);
-  },[preview]);
+    const tasks=recurring(data.tasks,day);
+    const patch:Partial<Data>={};
+    if(tasks!==data.tasks)patch.tasks=tasks;
+    if(!data.zone)patch.zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if(!data.weekLocale)patch.weekLocale=locale;
+    if(!data.theme)patch.theme=theme;
+    if(!data.language)patch.language=locale;
+    if(Object.keys(patch).length)onChange(patch);
+  },[data.tasks,day,data.zone,data.weekLocale,data.theme,data.language,locale,theme,onChange]);
 
-  const home = data?.home ?? "today";
-  const running = data?.clock?.since != null;
   useEffect(()=>{
-    const tick = ()=>setNow(Date.now());
+    const tick = ()=>setNow(currentTime());
     const change = ()=>{setPage(locationPage(home));setMore(false);window.scrollTo(0,0);};
     const id = setInterval(tick,running?350:10_000);
     document.addEventListener("visibilitychange",tick);
@@ -74,13 +77,9 @@ export function Workspace({preferences,preview}:{preferences:Preferences;preview
     return ()=>{clearInterval(id);window.removeEventListener("hashchange",change);document.removeEventListener("visibilitychange",tick);};
   },[running,home]);
 
-  if(!data) return <main className="p-8">{t("Opening OlivePace…","بنفتح OlivePace…")}</main>;
   const update = (patch:Partial<Data>) => {
-    const next = {...data,...patch};
-    setNow(Date.now());setData(next);
-    if(preview && process.env.NODE_ENV==="development"){
-      try {localStorage.setItem(previewKey,JSON.stringify(next));setFailed(false);} catch {setFailed(true);}
-    }
+    setNow(currentTime());
+    onChange(patch);
   };
   const go = (next:Page)=>{setMore(false);location.hash=next;};
   const screen: Screen = {data,update,now,t,go,locale};
@@ -105,17 +104,10 @@ export function Workspace({preferences,preview}:{preferences:Preferences;preview
       <header className="workspace-head">
         <div><p className="subtle">{new Date(now).toLocaleDateString(locale,{weekday:"long", month:"long",day:"numeric"})}</p>
           <h1>{titles[page]}</h1></div>
-        <PreferencesBar locale={locale} theme={theme} onLanguageChange={next=>{
-          document.documentElement.dir=directionFor(next);document.documentElement.lang=next;
-          document.cookie=preferenceCookies.locale+"="+next+"; Path=/; Max-Age=31536000; SameSite=Lax";
-          setPreferences({locale:next,theme});
-        }} onThemeChange={next=>{
-          document.documentElement.dataset.theme=next;
-          document.cookie=preferenceCookies.theme+"="+next+"; Path=/; Max-Age=31536000; SameSite=Lax";
-          setPreferences({locale,theme:next});
-        }}/>
+        <PreferencesBar locale={locale} theme={theme} onLanguageChange={language=>update({language})}
+          onThemeChange={theme=>update({theme})}/>
       </header>
-      {failed && <p role="alert">{t("Changes couldn’t be saved on this device.","التعديلات ما اتحفظتش على الجهاز ده.")}</p>}
+      {status}
       {current && page!=="focus" && (page!=="today" || !!data.layouts) && <a className="active-strip" href="#focus"><TimerIcon size={17}/>
         {t("Current timer","المؤقت الحالي")} <bdi dir="ltr">{digits(current.remaining??current.elapsed,current.remaining!==null)}</bdi><ChevronRight size={16}/></a>}
       {page==="today" && <Today screen={screen}/>}
@@ -125,7 +117,7 @@ export function Workspace({preferences,preview}:{preferences:Preferences;preview
       {page==="goals" && <Goals screen={screen}/>}
       {page==="insights" && <Reports screen={screen}/>}
       {page==="garden" && data.rewards!=="off" && <Garden screen={screen}/>}
-      {(page==="settings" || (page==="garden" && data.rewards==="off")) && <SettingsPage screen={screen}/>}
+      {(page==="settings" || (page==="garden" && data.rewards==="off")) && <SettingsPage screen={screen}><DataTools screen={screen} replace={record=>onChange(record,true)}/>{accountActions}</SettingsPage>}
       {preview && <p className="mobile-only preview-label"><FlaskConical size={16}/>{t("Local preview · Sample data","معاينة محلية · بيانات تجريبية")}</p>}
     </main>
     {more && <nav className="more-menu mobile-only">{pages.slice(3).filter(k=>k!=="garden"||data.rewards!=="off").map(navItem)}</nav>}

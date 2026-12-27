@@ -1,3 +1,4 @@
+import { currentTime } from "../sync/clock-source";
 import {useState} from "react";
 import {Plus} from "lucide-react";
 import {Dialog} from "@/components/ui/dialog";
@@ -26,8 +27,8 @@ function EntryForm({screen,entry,close}:{screen:Screen;entry:Entry;close:()=>voi
       const form=new FormData(e.currentTarget);
       const intervals=[...rows].sort((a,b)=>a.from-b.from);
       const otherIntervals=others.flatMap(i=>i.intervals);
-      if(data.clock?.phase==="focus") otherIntervals.push(...pauseClock(data.clock,Date.now()).intervals);
-      if(intervals.some((r,i)=>!(r.to>r.from) || r.to>Date.now() || (i>0 && overlaps(intervals[i-1]!,r)) || otherIntervals.some(r2=>overlaps(r,r2)))) {
+      if(data.clock?.phase==="focus") otherIntervals.push(...pauseClock(data.clock,currentTime()).intervals);
+      if(intervals.some((r,i)=>!(r.to>r.from) || r.to>currentTime() || (i>0 && overlaps(intervals[i-1]!,r)) || otherIntervals.some(r2=>overlaps(r,r2)))) {
         setError(t("Choose past, non-overlapping times with the end after the start.","اختار أوقات فاتت من غير تداخل، والنهاية بعد البداية."));return;
       }
       const finished=intervals.at(-1)!.to;
