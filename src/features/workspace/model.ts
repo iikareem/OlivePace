@@ -114,6 +114,8 @@ export type Screen = {
   now: number;
   t: Translate;
   locale: Locale;
+  floatTimer: () => void;
+  detached: boolean;
   device: string;
   palette: Palette;
   theme: Theme;

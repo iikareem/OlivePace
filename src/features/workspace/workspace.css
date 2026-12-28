@@ -294,6 +294,14 @@
   gap: 18px;
   padding: 21px 24px 24px;
 }
+.timer-panel > .op-row:first-child {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.timer-tools {
+  display: flex;
+  margin-inline-start: auto;
+}
 .op-tabs {
   display: flex;
   flex: 1;

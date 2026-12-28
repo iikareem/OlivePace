@@ -20,6 +20,7 @@ import type { Preferences } from "@/lib/preferences";
 import { applyAppearance } from "@/lib/appearance";
 import { digits, readClock } from "../focus/clock";
 import { SettingsPage } from "./settings";
+import { useFloating } from "../focus/floating";
 import { FocusEffects } from "../focus/effects";
 import { Timer } from "../focus/timer";
 import { Plan, Capture } from "../planning/plan";
@@ -163,7 +164,9 @@ export function Workspace({
     setMore(false);
     location.hash = next;
   };
-  const screen: Screen = { device, data, update, now, t, go, locale, theme, palette };
+  const context = { device, data, update, now, t, go, locale, theme, palette };
+  const floating = useFloating(context, setNow);
+  const screen: Screen = { ...context, floatTimer: floating.open, detached: floating.detached };
   const titles = {
     today: t("Today", "النهارده"),
     focus: t("Focus", "التركيز"),
@@ -192,6 +195,7 @@ export function Workspace({
   return (
     <div className="workspace">
       <FocusEffects screen={screen} />
+      {floating.content}
       <title>{titles[page] + " · OlivePace"}</title>
       <aside className="sidebar">
         <div className="op-logo" dir="ltr">

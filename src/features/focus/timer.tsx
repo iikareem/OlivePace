@@ -1,6 +1,6 @@
 import { currentTime } from "../sync/clock-source";
 import { type CSSProperties, useState } from "react";
-import { Check, Coffee, Pause, Play, Plus, SlidersHorizontal } from "lucide-react";
+import { Check, Coffee, Pause, PictureInPicture2, Play, Plus, SlidersHorizontal } from "lucide-react";
 import { Companion } from "../garden/garden";
 import { ProfileEditor } from "./profile";
 import { Dialog } from "@/components/ui/dialog";
@@ -77,15 +77,21 @@ export function Timer({ screen, large = false }: { screen: Screen; large?: boole
             </button>
           ))}
         </div>
-        <button
-          className="icon-button"
-          aria-label={t("Timer settings", "إعدادات المؤقت")}
-          onClick={() =>
-            clock?.target ? setEdit({ id: clock.id, target: clock.target }) : showPreferences(true)
-          }
-        >
-          <SlidersHorizontal size={19} />
-        </button>
+        <div className="timer-tools">
+          <button className="icon-button" aria-label={t("Floating timer", "المؤقت العايم")}
+            title={t("Floating timer", "المؤقت العايم")} onClick={screen.floatTimer}>
+            <PictureInPicture2 size={19} />
+          </button>
+          <button
+            className="icon-button"
+            aria-label={t("Timer settings", "إعدادات المؤقت")}
+            onClick={() =>
+              clock?.target ? setEdit({ id: clock.id, target: clock.target }) : showPreferences(true)
+            }
+          >
+            <SlidersHorizontal size={19} />
+          </button>
+        </div>
       </div>
       {reached && !rest && (
         <p className="subtle text-center">

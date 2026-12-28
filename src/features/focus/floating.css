@@ -1,0 +1,136 @@
+.float-panel {
+  position: fixed;
+  z-index: 55;
+  top: 0;
+  left: 0;
+  min-width: min(214px, 100vw);
+  min-height: min(96px, 100dvh);
+  max-width: 100vw;
+  max-height: 100dvh;
+  overflow: auto;
+  resize: both;
+  border-radius: 21px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  box-shadow: 0 14px 45px color-mix(in srgb, var(--color-ink) 15%, transparent);
+}
+.float-face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 8px;
+  container: timer / size;
+  padding: 10px;
+  width: 100%;
+  height: 100dvh;
+  overflow: auto;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: 1rem/1.2 var(--font-sans);
+  text-align: center;
+}
+.float-panel .float-face {
+  height: 100%;
+}
+.float-detail {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+}
+.float-detail small {
+  color: var(--color-secondary);
+  font-size: 0.83rem;
+}
+.float-detail strong {
+  font-weight: 550;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.float-face bdi {
+  font-size: clamp(1.75rem, min(22cqi, 42cqb), 10rem);
+  font-weight: 580;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+.float-face bdi[data-hours="true"] {
+  font-size: clamp(1.45rem, min(19cqi, 37cqb), 8rem);
+}
+.float-face progress {
+  display: block;
+  flex-shrink: 0;
+  width: 84%;
+  height: 5px;
+  margin: 3px 0;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--color-tint);
+  accent-color: var(--progress-color);
+}
+.float-face progress::-webkit-progress-bar { background: var(--color-tint); }
+.float-face progress::-webkit-progress-value { background: var(--progress-color); }
+.float-face progress::-moz-progress-bar { background: var(--progress-color); }
+.float-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+}
+.float-controls :is(button, select) {
+  cursor: pointer;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--color-tint);
+  color: var(--color-ink);
+  height: 36px;
+  min-height: 36px;
+  min-width: 0;
+  border-radius: 12px;
+  border: 0;
+  padding: 0 4px;
+  font-size: 0.8rem;
+}
+.float-controls button {
+  width: 36px;
+  flex: 0 0 auto;
+}
+.float-controls .float-grip {
+  width: 26px;
+  cursor: move;
+  touch-action: none;
+  background: transparent;
+}
+.float-controls .float-toggle {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+}
+.float-controls :is(button, select):hover {
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+}
+.float-face[data-display="minimal"] .float-controls {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 4px;
+  background: var(--color-surface);
+  opacity: 0;
+  padding: 5px;
+}
+.float-face[data-display="minimal"]:is(:hover, :focus-within) .float-controls {
+  opacity: 1;
+}
+@container timer (width < 232px) {
+  .float-controls :is(button, select) {
+    height: 32px;
+    min-height: 32px;
+    font-size: 0.74rem;
+  }
+  .float-controls button { width: 30px; }
+  .float-controls .float-grip { width: 22px; }
+}

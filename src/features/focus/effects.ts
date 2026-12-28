@@ -9,7 +9,7 @@ import {
   audible, closeSound, observeSound, playAmbient, playSound, quiet, setVolume, soundReady, unlockSound,
 } from "./sounds";
 
-export function useFocusEffects({ data, device, update, t, go, now: renderTime }: Screen) {
+export function useFocusEffects({ data, device, detached, update, t, go, now: renderTime }: Screen) {
   const { clock, shortcuts } = data;
   const sound = clock?.phase === "focus" ? (clock.settings ?? data.profile).sound : "off";
   const audio = data.audio ?? quiet;
@@ -38,7 +38,7 @@ export function useFocusEffects({ data, device, update, t, go, now: renderTime }
       });
     }
     const changes = autoAdvance(data, now);
-    if (changes && !document.hidden) update(changes);
+    if (changes && (detached || !document.hidden)) update(changes);
   });
 
   useEffect(() => {
