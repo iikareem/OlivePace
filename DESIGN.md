@@ -24,21 +24,27 @@ Offer circular, digital, minimal and progress-bar timer styles with readable tim
 
 Keep progress toward the optional daily target distinct from the active countdown and its estimated local finish time. Neither should compete with the time remaining. In Full rewards, use quiet companion reactions to focus, breaks and achievements. Label rarity in text as well as color.
 
-## Visual defaults to test
+## Appearance, alerts and floating controls
+
+Keep the header mode switch. In Settings, separate System, Light and Dark from an eight-choice palette selector with miniature surface, text and action previews. Use semantic canvas, panel, divider, selected state, text, focus, control and status colors on every surface. Olive is the default. Ocean, Lavender, Sakura, Autumn, Sand, Graphite and Mint remain available with rewards off. Preserve deliberate timer accent overrides.
+
+Group phase sound choices with labeled previews, a single volume control, mute and optional ticking. Keep notifications and the chosen device distinct. Use concise permission feedback without modal interruptions. Add a floating action beside timer settings. Minimal hides chrome until interaction, Compact adds controls and progress, Expanded adds task and phase. Mirror controls in Arabic and isolate digits left to right. A fallback floats inside the app only.
+
+## Olive visual tokens
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| Canvas | `#F5F8F7` | `#101816` |
-| Surface | `#FFFFFF` | `#1B2522` |
-| Main text | `#172822` | `#EDF6F2` |
-| Secondary text | `#52665E` | `#B4C8BF` |
-| Action fill | `#086B5B` | `#90E4CD` |
-| Text on action | `#FFFFFF` | `#10392F` |
+| Canvas | `#F6F8F2` | `#141811` |
+| Surface | `#FFFFFF` | `#20261B` |
+| Main text | `#202B19` | `#F0F5EA` |
+| Secondary text | `#53634B` | `#BBC9B1` |
+| Action fill | `#48652B` | `#B6D792` |
+| Text on action | `#FFFFFF` | `#203114` |
 
 - Use the system sans-serif stack and an Arabic-capable fallback. Start at 16 px for body copy, 28–32 px for page headings and 48–80 px for timer digits. Reserve digit width to prevent jumps.
 - Use 4, 8, 12, 16, 24 and 32 px spacing. Give major panels 16–22 px corners. Use dividers within lists and one prominent action per view.
 - Provide system, light and dark choices. Apply accents, blur and optional gallery imagery behind a readable surface. Preserve contrast under customization. Avoid a grid of competing cards.
-- Make the first session possible without opening settings. Offer timer style, duration, shortcuts, sound and background choices progressively. Hide unsupported floating-window controls.
+- Make the first session possible without opening settings. Offer timer style, duration, shortcuts, sound and background choices progressively. Use the in-app floating panel when a separate window is unavailable.
 - Support keyboard use, visible focus, 44 px touch targets and reduced motion. Announce timer transitions once. Never announce each second or steal focus for rewards.
 
 ## States and wording

@@ -55,6 +55,15 @@ Covers G1. Keep rules configurable. Starting values below are proposals.
 - [x] **M7.1** Add XP, levels, records, badges with achievement rarity levels (proposed Common, Rare, Epic and Legendary), streaks and dismissible challenges. Test one XP per active minute, 10 per completed task or habit day, 30 per weekly habit target, 50 per milestone and 100 per goal. A weekly reflection earns 20. Derive one level per 500 XP starting at level 1 and award 10 coins per level gained. Test repeated saves and corrections.
 - [x] **M7.2** Ship one garden that grows with credited productivity activities, one nameable companion and a small cosmetic collection. Check companion reactions to focus, breaks and achievements in each reward setting. Test earning and spending coins once, hiding rewards and returning after a long absence. Keep all productivity functions accessible.
 
+## M7a — Personalization and desktop
+
+These four owner additions extend M2.3 and U1 without changing the accepted baseline. Keep each available without payments, XP or unlocks.
+
+- [ ] **M7.3 · Color themes (U2).** Verify eight free palettes in three appearance modes with immediate previews, semantic contrast, bilingual layouts, startup persistence, backup and profile synchronization.
+- [ ] **M7.4 · Sounds and notifications (F4).** Verify independent phase sounds and notification permissions, offline playback and preview, mute, volume, opt-in ticking, alert ownership, and duplicate suppression across tabs, reconnects and synchronized devices.
+- [ ] **M7.5 · Floating timer (F5).** Verify three display modes, all three timers, resize, pause, resume, finish and non-destructive close in supported browser PiP and the fallback. Check elapsed time after backgrounding and one completion per session.
+- [ ] **M7.6 · Desktop (D2).** Assess Tauri compatibility and share the frontend. Verify unsigned installation, an always-on-top timer, tray lifecycle, startup setting, shortcuts, native alerts, secure sign-in and shutdown on Windows. Provide Linux packaging and preserve macOS architectural compatibility. Record platform-specific blockers separately.
+
 ## M8 — Release verification
 
 Completes A2 and U1. Test offline writes in each earlier milestone as they land.

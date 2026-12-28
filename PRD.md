@@ -32,6 +32,13 @@ Help someone choose the next task, focus on it, and see progress toward a habit 
 | G1 | Choose Off, Minimal (default) or Full rewards. Earn XP, levels, coins and achievement badges with rarity levels. See personal records and optional challenges. Grow a small Zen Garden through focus, tasks, habits and goals. A companion can react to focus, breaks and achievements. |
 | U1 | Use English or Egyptian Arabic, light or dark themes, a keyboard or touch. All primary workflows work in either reading direction. |
 
+## Additional release commitments
+
+- **U2 · Color and appearance.** Offer Olive by default, Ocean, Lavender, Sakura, Autumn, Sand, Graphite and Mint. Each supports System, Light and Dark. Settings previews update immediately. Remember the choice before first paint, offline and across signed-in devices. All palettes and sounds are free and independent of garden rewards.
+- **F4 · Alerts.** Choose Zen Bell, Soft Chime, Crystal, Wooden Block, Classic Alarm, Digital Beep or Silent separately for focus, short breaks and long breaks. Provide offline previews, volume, global sound mute and opt-in ticking. Notifications are independent and optional. Nominate one alerting device and prevent repeats after reload or reconnect. Explain permission, background and sleep limits.
+- **F5 · Floating timer.** Show the same Pomodoro, Stopwatch or Flowtime in a resizable Document Picture-in-Picture window where available, an in-app panel elsewhere, or a native always-on-top desktop window. Minimal shows time alone, Compact adds progress and controls, Expanded includes the task. Pause, resume or finish once. Closing the panel leaves the session intact.
+- **D2 · Desktop.** Reuse the workspace in a Tauri 2 client. Prioritize Windows EXE and MSI, then Linux AppImage and Debian. Keep macOS and PWA support without paid signing. Offer tray status and restore, optional minimize-to-tray, login startup, configurable global shortcuts, notifications, hidden-window timing and orderly shutdown. Preserve the authenticated boundary and use the system browser for OAuth.
+
 ## Focus rules
 
 | Mode | Behavior |
@@ -47,6 +54,7 @@ The daily target measures active focus time across sessions on the user's local 
 ## Release boundaries
 
 - Require an account. A local cache supports offline work. Show pending changes until the server confirms them.
+- No paid API, subscription, asset, app registration, certificate, card, billing activation or automatic paid upgrade is required. Distribute unsigned builds with platform warnings where necessary.
 - Target **$0 monthly operating cost** within provider limits. No required purchase, paid domain, app-store listing or paid AI service.
 - Keep rewards cosmetic and optional. No strict mode, forced breaks, public rankings, paid advantages, companion neglect or lost XP for inactivity.
 - Start with one garden and one nameable companion. Defer extensive collections, advanced animation, weather and seasonal environments.

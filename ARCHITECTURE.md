@@ -1,6 +1,6 @@
 # OlivePace engineering decisions
 
-One installable web app in a new repository. Keep Masareef, its database, credentials and deployment separate. Introduce dependencies only when a milestone needs them.
+One installable web app and a shared desktop client in this repository. Keep Masareef, its database, credentials and deployment separate. Introduce dependencies only when a milestone needs them.
 
 [Data model](DATABASE.md) · [Release checks](ROADMAP.md) · [Interface](DESIGN.md)
 
@@ -46,6 +46,18 @@ The current implementation uses an account revision with field-level changes. Fr
 Precache public shell assets. Keep personalized HTML, auth routes and API responses out of shared caches. Bind offline storage to the last verified account on that device. Require reauthentication before uploading after expiry. Warn before sign-out if edits are pending, then clear account data on sign-out.
 
 Queue each local mutation with its stable ID, owner, base revision and capture time. Replay in order per record. Retry transient failures with backoff. Preserve unsent edits and show Retry. A stale edit presents server and local versions for resolution. Reject silent overwrites. An offline timer is provisional. If sessions overlap, preserve both drafts and ask the user to reconcile before posting credit. Show Synced only after acknowledgement.
+
+## M2.3 audit and extensions
+
+The existing timer uses timestamps, a single workspace, automatic transitions and a two-second freshness window. Rain and brown noise already run locally. Notification permission and a device flag exist, but the original implementation has no phase sounds, volume, recipient election or delivery ledger. Preserve the clock and reuse its boundary and interval math. Use a single unlocked Web Audio context with synthesized effects, an owner-selected installation for new phases, and a durable per-boundary claim before delivery. Browser policies can suspend audio, timers or notifications. No alarm is guaranteed after sleep, suspension or quit. Never replay a stale alarm.
+
+Resolve semantic palette tokens separately from color scheme. The SSR cookie, local boot preferences and account document share the same validated choices. A [Document PiP](https://developer.chrome.com/docs/web-platform/document-picture-in-picture) React portal, the in-page fallback and the desktop companion project the same clock. Windows send actions to the owning workspace and do not write sessions or rewards independently.
+
+## Tauri 2 compatibility assessment
+
+- [Tauri bundles client assets](https://v2.tauri.app/start/frontend/nextjs/). Next.js currently depends on request cookies, the session proxy, server guards, redirects and a server OAuth callback. A static export of this app would lose those boundaries. Preserve the Next web build, SSR and Serwist PWA. Bundle a small local client entry using the same React components, CSS, account controller and timer logic. No Node sidecar or second product is required.
+- Verify desktop identity with Supabase before opening online. Use system-browser OAuth, PKCE and a short-lived loopback callback per [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252). Keep web cookies on web. Never embed a service-role key or grant remote pages native access. Keep native commands scoped to packaged windows and validate inputs. Reuse owner-scoped IndexedDB and queued sync for offline reopening.
+- Build unsigned Windows NSIS and MSI on Windows with WebView2. Build Linux AppImage and Debian on Linux with WebKitGTK. Preserve macOS source compatibility and the PWA, without requiring Apple enrollment. Keep optional tray, startup and shortcuts per installation. Tauri is compatible with this split, so Electron is unnecessary.
 
 ## Delivery and cost
 

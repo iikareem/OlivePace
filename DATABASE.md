@@ -15,6 +15,10 @@ Use Supabase `auth.users.id` as the account identity. Each private table carries
 - Keep privileged mutations behind tightly scoped, authenticated database functions. Derive the actor from the session. Restrict execution, fix the search path and qualify relations if elevated privileges are needed.
 - Publish only required changes. Prefer owner-visible tombstone updates for sync. Clear user data and local caches on confirmed account deletion.
 
+## Appearance and sound preferences
+
+M7.3–M7.5 extend the existing owner-scoped `olivepace.preferences.settings` document through the normal revisioned commit. The existing profile `theme` still means light, dark or system. Optional `palette`, `audio` and `alertDevice` fields preserve older backups. Keep device notification permission, OS integration and the recent delivery ledger local. Do not transfer an installation assignment or an enabled device alert through a backup. Store the selected recipient in each new timed phase. No remote DDL is required.
+
 ## Tables by milestone
 
 | Phase | Relation | Important fields and constraints |
