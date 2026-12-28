@@ -170,10 +170,12 @@ def fingerprints(env):
     packages = inputs("package-lock.json", "package.json", ".nvmrc")
     app = inputs(*CODE, "scripts/build-worker.mjs", extra=packages)
     client = digest(*(env.get(key, "") for key in PUBLIC))
+    desktop = ("desktop/*.ts", "desktop/*.tsx", "desktop/electron/*.ts")
     stamps = {
-        "Lint": inputs("eslint.config.mjs", "tests/**/*.ts", "scripts/*.mjs", extra=app),
-        "TypeScript": inputs("tests/**/*.ts", extra=app),
-        "Vitest incl. PostgreSQL rollback": inputs("src/**/*.ts", "tests/database/**/*.ts", "tests/database/**/*.sql",
+        "Lint": inputs("eslint.config.mjs", "tests/**/*.ts", "scripts/*.mjs", "desktop/*.mjs",
+                       "desktop/electron/*.mjs", *desktop, extra=app),
+        "TypeScript": inputs("tests/**/*.ts", *desktop, extra=app),
+        "Vitest incl. PostgreSQL rollback": inputs("src/**/*.ts", "tests/**/*.ts", *desktop, "tests/database/**/*.sql",
                 "supabase/migrations/*.sql", extra=packages),
         "Production build": digest(app, client),
         "npm audit": digest(packages, date.today().isoformat()),

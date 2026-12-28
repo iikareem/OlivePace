@@ -12,6 +12,7 @@ from setup_support import Blocked, Checks, Failed, PUBLIC, ROOT, command, digest
 
 API = "https://api.supabase.com/v1"
 CALLBACK = "http://127.0.0.1:3100/auth/callback"
+DESKTOP_CALLBACK = "http://127.0.0.1:*/auth/callback/*"
 REF = r"[a-z0-9]{20}"
 TEST_NAME = re.compile(r"olivepace(?:[ _-](?:test|qa|dev|staging|preview|sandbox))?", re.I)
 CLI_VERSION = "3.8.0"
@@ -195,6 +196,7 @@ class Project:
         if self.ref and ref != self.ref:
             raise Failed("public/client project mismatch")
         settings = request(f"https://{ref}.supabase.co/auth/v1/settings", {"apikey": key})
+        self.ref = ref
         self.providers = settings.get("external", {})
         self.public = True
         if not self.providers.get("email") or not self.providers.get("google"):
@@ -207,7 +209,9 @@ class Project:
         # Store evidence of configuration changes, never sender credentials or OAuth secrets.
         def fingerprint(*keys):
             return digest(*(str(data.get(key, "")) for key in keys))
+        redirects = [address.strip() for address in (data.get("uri_allow_list") or "").split(",")]
         self.auth = {"missing": missing, "expiry": data.get("mailer_otp_exp"),
+                     "desktop": DESKTOP_CALLBACK in redirects,
                      "google": fingerprint("external_google_enabled", "external_google_client_id",
                                            "site_url", "uri_allow_list"),
                      "email": fingerprint("external_email_enabled", "mailer_autoconfirm", "mailer_otp_length",
@@ -217,6 +221,13 @@ class Project:
         if missing:
             raise Blocked(", ".join(missing))
         return "templates, expiry, provider, callback and sender configured"
+
+    def check_desktop_redirect(self):
+        if not self.auth:
+            raise Blocked("requires hosted redirect configuration access")
+        if not self.auth["desktop"]:
+            raise Blocked("review the desktop loopback redirect in SETUP.md")
+        return "desktop loopback rule present, sign-in still requires consent"
 
     def history(self):
         return pending_versions(local_versions(), self.api(f"/projects/{self.ref}/database/migrations"))
@@ -281,6 +292,7 @@ class Project:
         if found:
             checks.run("Free-tier check", self.check_plan)
             checks.run("Hosted Auth configuration", self.check_auth)
+            checks.run("Desktop OAuth allowlist", self.check_desktop_redirect)
         else:
             checks.report("Hosted Auth and plan inspection", "BLOCKED", "project access required")
 
@@ -297,12 +309,14 @@ class Project:
             self.plan = digest("migration-v1", self.ref, inputs("supabase/migrations/*.sql",
                                "supabase/config.toml"))
             checks.report("Hosted migrations", "PASS", "versions confirmed via Management API")
+        # Only test known public endpoints. An anonymous denial alone never
+        # authorizes a migration, test email, account write or membership test.
+        anonymous = checks.run("Hosted anonymous isolation", self.anonymous, ready=self.public,
+                               prerequisite="public client configuration required")
         if self.ready:
             catalog = checks.run("Hosted schema audit", self.catalog)
             if catalog:
                 checks.report("Realtime publication", "PASS" if self.published else "BLOCKED",
                               "profiles updates" if self.published else "enable profiles on supabase_realtime")
-            anonymous = checks.run("Hosted anonymous isolation", self.anonymous, ready=self.public,
-                                   prerequisite="public client configuration required")
             return catalog and anonymous
         return False

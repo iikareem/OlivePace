@@ -132,6 +132,33 @@ class SetupTests(unittest.TestCase):
         revised = live_stamps(project)
         self.assertEqual({name for name in after if after[name] != revised[name]}, {ISOLATION, SWITCH, EVENTS})
 
+    def test_public_isolation_can_run_without_management_access(self):
+        project = Project(ENV)
+        checks = Checks(self.state)
+        with patch("setup_supabase.request", return_value={"external": {"email": True, "google": True}}) as req, \
+                redirect_stdout(io.StringIO()):
+            project.connectivity()
+            self.assertFalse(project.database(checks, True, None))
+            self.assertEqual(checks.results["Hosted anonymous isolation"], "PASS")
+            self.assertEqual(checks.results["Remote migration dry run"], "BLOCKED")
+            self.assertEqual(req.call_count, 3)
+            for call in req.call_args_list[1:]:
+                self.assertTrue(call.args[0].startswith(ENV[PUBLIC[0]] + "/rest/v1/"))
+                self.assertTrue(call.kwargs["deny"])
+
+    def test_desktop_redirects_are_checked_separately_from_web(self):
+        project = Project(ENV)
+        with patch.object(project, "api", return_value={"uri_allow_list": CALLBACK}):
+            with self.assertRaises(Blocked):
+                project.check_auth()
+            with self.assertRaises(Blocked):
+                project.check_desktop_redirect()
+        allow = CALLBACK + ",http://127.0.0.1:*/auth/callback/*"
+        with patch.object(project, "api", return_value={"uri_allow_list": allow}):
+            with self.assertRaises(Blocked):
+                project.check_auth()
+            self.assertIn("loopback", project.check_desktop_redirect())
+
     def test_catalog_is_read_only_and_requires_all_protections(self):
         project = self.synthetic_project()
         project.env["SUPABASE_ACCESS_TOKEN"] = "synthetic"
