@@ -1,0 +1,114 @@
+/* Semantic pairs are always light, dark. Swatches use these same tokens. */
+
+:root,
+[data-palette="olive"] {
+  --color-canvas: light-dark(#f6f8f2, #141811);
+  --color-surface: light-dark(#ffffff, #20261b);
+  --color-ink: light-dark(#202b19, #f0f5ea);
+  --color-secondary: light-dark(#53634b, #bbc9b1);
+  --color-primary: light-dark(#48652b, #b6d792);
+  --color-on-primary: light-dark(#ffffff, #203114);
+  --color-inactive: light-dark(#536f3f, #a3c77d);
+  --color-line: light-dark(#d5dfca, #404b36);
+  --color-tint: light-dark(#ecf1e6, #191e15);
+  --color-selected: light-dark(#e4efda, #2e4022);
+}
+
+[data-palette="ocean"] {
+  --color-canvas: light-dark(#f0f7fb, #0c1721);
+  --color-surface: light-dark(#fbfdff, #142634);
+  --color-ink: light-dark(#132f41, #ecf7ff);
+  --color-secondary: light-dark(#486173, #b4cada);
+  --color-primary: light-dark(#096094, #86d5ff);
+  --color-on-primary: light-dark(#ffffff, #062f48);
+  --color-inactive: light-dark(#326788, #78bcdb);
+  --color-line: light-dark(#c8dfe9, #304f63);
+  --color-tint: light-dark(#e4f2f9, #10202c);
+  --color-selected: light-dark(#d9eefa, #153f5a);
+}
+
+[data-palette="lavender"] {
+  --color-canvas: light-dark(#f7f5fc, #191523);
+  --color-surface: light-dark(#fefcff, #272135);
+  --color-ink: light-dark(#2c2040, #f6f0ff);
+  --color-secondary: light-dark(#635774, #cbbfdf);
+  --color-primary: light-dark(#69459e, #cab1ff);
+  --color-on-primary: light-dark(#ffffff, #321753);
+  --color-inactive: light-dark(#735694, #c5ace0);
+  --color-line: light-dark(#e0d7ee, #504262);
+  --color-tint: light-dark(#efeaf8, #201a2b);
+  --color-selected: light-dark(#eae1ff, #3e3057);
+}
+
+[data-palette="sakura"] {
+  --color-canvas: light-dark(#fdf5f8, #21161d);
+  --color-surface: light-dark(#fffbfd, #33232d);
+  --color-ink: light-dark(#452332, #ffedf5);
+  --color-secondary: light-dark(#724c60, #e0bbc9);
+  --color-primary: light-dark(#9d3b68, #ffaacb);
+  --color-on-primary: light-dark(#ffffff, #501931);
+  --color-inactive: light-dark(#8d4f68, #f0b4cb);
+  --color-line: light-dark(#efd3df, #5f4050);
+  --color-tint: light-dark(#fae8f0, #291b24);
+  --color-selected: light-dark(#f9dfeb, #50263a);
+}
+
+[data-palette="autumn"] {
+  --color-canvas: light-dark(#fcf6f0, #211711);
+  --color-surface: light-dark(#fffdfa, #31231d);
+  --color-ink: light-dark(#422619, #fff1e4);
+  --color-secondary: light-dark(#705344, #dabfae);
+  --color-primary: light-dark(#9b4123, #ffaf85);
+  --color-on-primary: light-dark(#ffffff, #4a1d0b);
+  --color-inactive: light-dark(#8f5337, #ecad8c);
+  --color-line: light-dark(#ebd7ca, #644638);
+  --color-tint: light-dark(#f8ebe1, #281c16);
+  --color-selected: light-dark(#f9e3d2, #4e2d1d);
+}
+
+[data-palette="sand"] {
+  --color-canvas: light-dark(#faf7ef, #1d1911);
+  --color-surface: light-dark(#fffdf8, #2b261c);
+  --color-ink: light-dark(#382e1d, #f8f1df);
+  --color-secondary: light-dark(#6c5c42, #d9c8aa);
+  --color-primary: light-dark(#795923, #e9c783);
+  --color-on-primary: light-dark(#ffffff, #382807);
+  --color-inactive: light-dark(#78603a, #cbb383);
+  --color-line: light-dark(#e3dbc6, #514630);
+  --color-tint: light-dark(#f3eddf, #251f16);
+  --color-selected: light-dark(#f3e7cb, #493a1d);
+}
+
+[data-palette="graphite"] {
+  --color-canvas: light-dark(#f6f6f6, #141414);
+  --color-surface: light-dark(#ffffff, #232323);
+  --color-ink: light-dark(#222222, #f4f4f4);
+  --color-secondary: light-dark(#606060, #c1c1c1);
+  --color-primary: light-dark(#404040, #dedede);
+  --color-on-primary: light-dark(#ffffff, #202020);
+  --color-inactive: light-dark(#646464, #bdbdbd);
+  --color-line: light-dark(#dcdcdc, #484848);
+  --color-tint: light-dark(#eeeeee, #1c1c1c);
+  --color-selected: light-dark(#e4e4e4, #383838);
+}
+
+[data-palette="mint"] {
+  --color-canvas: light-dark(#effaf6, #0c1a16);
+  --color-surface: light-dark(#fbfffd, #172a23);
+  --color-ink: light-dark(#14392d, #ebfcf6);
+  --color-secondary: light-dark(#456357, #b2d4c6);
+  --color-primary: light-dark(#086852, #7be5be);
+  --color-on-primary: light-dark(#ffffff, #093b2e);
+  --color-inactive: light-dark(#396f5e, #82c9b2);
+  --color-line: light-dark(#c8e5d8, #36564a);
+  --color-tint: light-dark(#e0f4eb, #11221c);
+  --color-selected: light-dark(#d4f1e3, #1b4538);
+}
+
+:root {
+  --color-danger: light-dark(#992d24, #ffada6);
+  --color-warning: light-dark(#89420c, #ffc289);
+  --color-success: light-dark(#0a6245, #83ddb0);
+  --color-shadow: color-mix(in srgb, var(--color-ink) 6%, transparent);
+  accent-color: var(--color-primary);
+}

@@ -1,3 +1,4 @@
+import { palettes } from "../../lib/preferences";
 import { z } from "zod";
 import { items } from "../garden/rewards";
 import type { Data } from "../workspace/model";
@@ -161,6 +162,7 @@ export const dataSchema = z
     layouts: z.strictObject({ desktop: widgets.optional(), phone: widgets.optional() }).optional(),
     language: locale.optional(),
     theme: z.enum(["light", "dark", "system"]).optional(),
+    palette: z.enum(palettes).optional(),
     zone: z.string().max(80).optional(),
   })
   .refine(validLinks, "Invalid reference, duplicate ID or overlapping time");

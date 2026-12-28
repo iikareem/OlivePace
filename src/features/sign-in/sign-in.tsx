@@ -1,22 +1,15 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { ArrowRight, LockKeyhole, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { directionFor, preferenceCookies, type Preferences } from "@/lib/preferences";
+import type { Preferences } from "@/lib/preferences";
+import { applyAppearance } from "@/lib/appearance";
 import { AuthForm } from "./auth-form";
 import { copy } from "./copy";
 import { PreferencesBar } from "./preferences-bar";
-
-function savePreference<K extends keyof Preferences>(
-  key: K,
-  value: Preferences[K],
-) {
-  // Only non-sensitive display choices are needed for the next server render.
-  document.cookie = `${preferenceCookies[key]}=${value}; Path=/; Max-Age=31536000; SameSite=Lax`;
-}
 
 export function SignIn({ initialPreferences, connected, callbackFailed }: {
   initialPreferences: Preferences; connected: boolean; callbackFailed: boolean;
@@ -24,6 +17,8 @@ export function SignIn({ initialPreferences, connected, callbackFailed }: {
   const [locale, setLocale] = useState(initialPreferences.locale);
   const [theme, setTheme] = useState(initialPreferences.theme);
   const text = copy[locale];
+  const palette = initialPreferences.palette;
+  useLayoutEffect(() => applyAppearance({ locale, theme, palette }), [locale, theme, palette]);
 
   return (
     <div className="shell">
@@ -40,17 +35,8 @@ export function SignIn({ initialPreferences, connected, callbackFailed }: {
         <PreferencesBar
           locale={locale}
           theme={theme}
-          onLanguageChange={(next) => {
-            setLocale(next);
-            document.documentElement.lang = next;
-            document.documentElement.dir = directionFor(next);
-            savePreference("locale", next);
-          }}
-          onThemeChange={(next) => {
-            setTheme(next);
-            document.documentElement.dataset.theme = next;
-            savePreference("theme", next);
-          }}
+          onLanguageChange={setLocale}
+          onThemeChange={setTheme}
         />
       </header>
 

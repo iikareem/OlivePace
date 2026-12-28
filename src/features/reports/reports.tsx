@@ -114,8 +114,8 @@ export function Reports({ screen }: { screen: Screen }) {
                     aria-label={label}
                     disabled={!bucket}
                     style={{
-                      backgroundColor: `color-mix(in srgb,var(--color-primary) ${Math.round(intensity * 100)}%,var(--color-tint))`,
-                      color: intensity > 0.62 ? "var(--color-on-primary)" : "var(--color-ink)",
+                      backgroundColor: `color-mix(in srgb,var(--color-primary) ${intensity > 0.75 ? 100 : Math.round(intensity * 42)}%,var(--color-tint))`,
+                      color: intensity > 0.75 ? "var(--color-on-primary)" : "var(--color-ink)",
                     }}
                     onClick={() => drillInto(label, bucket)}
                   >

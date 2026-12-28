@@ -6,5 +6,6 @@ export async function requestPreferences() {
   return parsePreferences(
     jar.get(preferenceCookies.locale)?.value,
     jar.get(preferenceCookies.theme)?.value,
+    jar.get(preferenceCookies.palette)?.value,
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 import {
   CalendarDays,
   ChartNoAxesColumn,
@@ -16,7 +16,8 @@ import {
   Timer as TimerIcon,
 } from "lucide-react";
 import { PreferencesBar } from "../sign-in/preferences-bar";
-import { directionFor, type Preferences, preferenceCookies } from "@/lib/preferences";
+import type { Preferences } from "@/lib/preferences";
+import { applyAppearance } from "@/lib/appearance";
 import { digits, readClock } from "../focus/clock";
 import { SettingsPage } from "./settings";
 import { FocusEffects } from "../focus/effects";
@@ -74,6 +75,7 @@ export function Workspace({
   const [more, setMore] = useState(false);
   const locale = data.language ?? preferences.locale;
   const theme = data.theme ?? preferences.theme;
+  const palette = data.palette ?? preferences.palette ?? "olive";
   const t = (en: string, ar: string) => (locale === "en" ? en : ar);
   const day = localDay(now);
   const home = data.home;
@@ -82,13 +84,7 @@ export function Workspace({
   const hiddenTimer = data.layouts?.[phone ? "phone" : "desktop"]?.some(
     (w) => w.id === "timer" && w.hidden,
   );
-  useEffect(() => {
-    document.documentElement.dir = directionFor(locale);
-    document.documentElement.lang = locale;
-    document.documentElement.dataset.theme = theme;
-    document.cookie = preferenceCookies.locale + "=" + locale + "; Path=/; Max-Age=31536000; SameSite=Lax";
-    document.cookie = preferenceCookies.theme + "=" + theme + "; Path=/; Max-Age=31536000; SameSite=Lax";
-  }, [locale, theme]);
+  useLayoutEffect(() => applyAppearance({ locale, theme, palette }), [locale, theme, palette]);
 
   useEffect(() => {
     if (!autoUpdates) return;
@@ -98,6 +94,7 @@ export function Workspace({
     if (!data.zone) patch.zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (!data.weekLocale) patch.weekLocale = locale;
     if (!data.theme) patch.theme = theme;
+    if (!data.palette) patch.palette = palette;
     if (!data.language) patch.language = locale;
     if (Object.keys(patch).length) onChange(patch);
   }, [
@@ -107,6 +104,8 @@ export function Workspace({
     data.zone,
     data.weekLocale,
     data.theme,
+    data.palette,
+    palette,
     data.language,
     locale,
     theme,
@@ -158,7 +157,7 @@ export function Workspace({
     setMore(false);
     location.hash = next;
   };
-  const screen: Screen = { data, update, now, t, go, locale };
+  const screen: Screen = { data, update, now, t, go, locale, theme, palette };
   const titles = {
     today: t("Today", "النهارده"),
     focus: t("Focus", "التركيز"),

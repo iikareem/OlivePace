@@ -1,7 +1,7 @@
 import { equivalent } from "../workspace/changes";
 import { changeTarget, minute } from "./clock";
 import { currentTime } from "../sync/clock-source";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { nameOf, type Profile, type Screen } from "../workspace/model";
 
@@ -10,11 +10,26 @@ export function ProfileEditor({ screen, close }: { screen: Screen; close: () => 
   const defaults = data.defaults ?? data.profile;
   const initial = data.clock?.settings ?? data.oneOff ?? data.profile;
   const [draft, set] = useState(initial);
+
   const [choice, choose] = useState(draft.id);
   const options = [defaults, ...data.profiles];
   const duration =
     data.clock?.phase === "focus" && data.clock.target ? Math.ceil(data.clock.target / minute) : undefined;
   const [scope, scopeChange] = useState(data.clock || data.oneOff ? "session" : "profile");
+  const swatch = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const field = swatch.current;
+    if (!field) return;
+    if (draft.accent) {
+      field.value = draft.accent;
+      return;
+    }
+    const canvas = document.createElement("canvas").getContext("2d");
+    if (canvas) {
+      canvas.fillStyle = getComputedStyle(field).color;
+      field.value = canvas.fillStyle;
+    }
+  }, [choice, scope, draft.accent, screen.palette, screen.theme]);
   const current = scope === "session";
   const [opened] = useState({ options, initial, clockId: data.clock?.id, target: data.clock?.target });
   const stale =
@@ -198,11 +213,28 @@ export function ProfileEditor({ screen, close }: { screen: Screen; close: () => 
               {t("Timer color", "لون المؤقت")}
               <input
                 type="color"
-                value={draft.accent || "#086b5b"}
+                defaultValue={draft.accent || undefined}
+                style={{ color: "var(--color-primary)" }}
+                ref={(field) => {
+                  if (!field) return;
+                  if (draft.accent) field.value = draft.accent;
+                  else {
+                    const canvas = document.createElement("canvas").getContext("2d");
+                    if (canvas) {
+                      canvas.fillStyle = getComputedStyle(field).color;
+                      field.value = canvas.fillStyle;
+                    }
+                  }
+                }
                 onChange={(e) => set({ ...draft, accent: e.target.value })}
               />
             </label>
           </div>
+          {draft.accent && (
+            <button type="button" className="text-action" onClick={() => set({ ...draft, accent: "" })}>
+              {t("Use theme color", "استخدم لون التطبيق")}
+            </button>
+          )}
           <label>
             {t("Ambient sound", "صوت الخلفية")}
             <select

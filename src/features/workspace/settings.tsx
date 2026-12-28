@@ -1,3 +1,4 @@
+import { Appearance } from "./appearance";
 import { useFormVersion } from "./use-draft";
 import { type ReactNode, useState } from "react";
 import { ArrowDown, ArrowUp, Bell, Check, SlidersHorizontal } from "lucide-react";
@@ -205,8 +206,13 @@ export function Preferences({ screen }: { screen: Screen }) {
 export function SettingsPage({ screen, children }: { screen: Screen; children: ReactNode }) {
   return (
     <div className="today-grid items-start">
-      <Preferences screen={screen} />
-      <LayoutOptions screen={screen} />
+      <div className="op-stack">
+        <Appearance screen={screen} />
+        <Preferences screen={screen} />
+      </div>
+      <div className="op-stack">
+        <LayoutOptions screen={screen} />
+      </div>
       {children}
     </div>
   );

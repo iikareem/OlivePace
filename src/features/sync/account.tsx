@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LogOut, RefreshCw } from "lucide-react";
 import { browserClient } from "@/lib/supabase/browser";
+import { localPreferences } from "@/lib/appearance";
 import type { Preferences } from "@/lib/preferences";
 import { Workspace } from "../workspace/workspace";
 import { download, encodeBackup } from "../data/backup";
@@ -195,7 +196,7 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
   return (
     <div className="workspace">
       <Workspace
-        preferences={preferences}
+        preferences={owner ? preferences : localPreferences()}
         data={local}
         autoUpdates={["synced", "offline", "storage", "error"].includes(view.status)}
         status={status}

@@ -1,5 +1,5 @@
 import { type Clock, type Interval, type Mode, minute, pauseClock, totalTime } from "../focus/clock";
-import type { Locale } from "@/lib/preferences";
+import type { Locale, Palette, Theme } from "@/lib/preferences";
 
 export const pages = [
   "today",
@@ -74,6 +74,7 @@ export type Widget = {
 export type Data = {
   language?: Locale;
   theme?: "light" | "dark" | "system";
+  palette?: Palette;
   zone?: string;
   layouts?: Partial<Record<"desktop" | "phone", Widget[]>>;
   tasks: Task[];
@@ -110,6 +111,8 @@ export type Screen = {
   now: number;
   t: Translate;
   locale: Locale;
+  palette: Palette;
+  theme: Theme;
   go: (page: Page) => void;
 };
 
