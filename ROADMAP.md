@@ -57,12 +57,12 @@ Covers G1. Keep rules configurable. Starting values below are proposals.
 
 ## M7a — Personalization and desktop
 
-These four owner additions extend M2.3 and U1 without changing the accepted baseline. Keep each available without payments, XP or unlocks.
+These four owner additions extend M2.3 and U1 without changing the accepted baseline. Keep each available without payments, XP or unlocks. **15 of 23 items accepted.** See [verification evidence](PROGRESS.md#personalization-and-desktop) for the local and hosted boundaries.
 
-- [ ] **M7.3 · Color themes (U2).** Verify nine free palettes including the OlivePace Classic default in three appearance modes with immediate previews, semantic contrast, bilingual layouts, startup persistence, backup and profile synchronization. Preserve custom layouts. Verify the original two independent Today stacks, theme-aware timer indicators and aligned live banners.
-- [ ] **M7.4 · Sounds and notifications (F4).** Verify independent phase sounds and notification permissions, offline playback and preview, mute, volume, opt-in ticking, alert ownership, and duplicate suppression across tabs, reconnects and synchronized devices.
-- [ ] **M7.5 · Floating timer (F5).** Verify three display modes, all three timers, resize, pause, resume, finish and non-destructive close in supported browser PiP and the fallback. Check elapsed time after backgrounding and one completion per session.
-- [ ] **M7.6 · Desktop (D2).** Assess Tauri compatibility and share the frontend. Verify unsigned installation, an always-on-top timer, tray lifecycle, startup setting, shortcuts, native alerts, secure sign-in and shutdown on Windows. Provide Linux packaging and preserve macOS architectural compatibility. Record platform-specific blockers separately.
+- [x] **M7.3 · Color themes (U2).** Verify nine free palettes including the OlivePace Classic default in three appearance modes with immediate previews, semantic contrast, bilingual layouts, startup persistence, backup and profile synchronization. Preserve custom layouts. Verify the original two independent Today stacks, theme-aware timer indicators and aligned live banners.
+- [ ] **M7.4 · Sounds and notifications (F4).** Verify independent phase sounds and notification permissions, offline playback and preview, mute, volume, opt-in ticking, alert ownership, and duplicate suppression across tabs, reconnects and synchronized devices. Local browser checks passed. Confirm delivery on two signed-in devices with live Realtime.
+- [x] **M7.5 · Floating timer (F5).** Verify three display modes, all three timers, resize, pause, resume, finish and non-destructive close in supported browser PiP and the fallback. Check elapsed time after backgrounding and one completion per session.
+- [ ] **M7.6 · Desktop (D2).** Assess Tauri compatibility and share the frontend. Verify unsigned installation, an always-on-top timer, tray lifecycle, startup setting, shortcuts, native alerts, secure sign-in and shutdown on Windows. Provide Linux packaging and preserve macOS architectural compatibility. Record platform-specific blockers separately. [Unsigned EXE, AppImage and Debian packages](DESKTOP.md) passed archive checks. Native installation and OS behavior remain open.
 
 ## M8 — Release verification
 
