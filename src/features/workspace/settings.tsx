@@ -8,12 +8,7 @@ import { ArrowDown, ArrowUp, Check, SlidersHorizontal } from "lucide-react";
 import { ProfileEditor } from "../focus/profile";
 import { reorder } from "../planning/planning";
 import { nameOf, type Data, type Screen, type Widget } from "./model";
-
-export const defaultLayout: Widget[] = ["timer", "daily", "tasks", "habits", "goals"].map((id) => ({
-  id: id as Widget["id"],
-  hidden: id === "goals",
-  large: false,
-}));
+import { defaultLayout } from "./layout";
 
 export function LayoutOptions({ screen }: { screen: Screen }) {
   const { data, t, update } = screen;
@@ -84,6 +79,10 @@ export function LayoutOptions({ screen }: { screen: Screen }) {
           </button>
         </div>
       ))}
+      {size === "desktop" && !data.layouts?.desktop && (
+        <p className="subtle mt-3">{t("Default layout · Timer above daily focus, tasks above habits.",
+          "الترتيب الأساسي · المؤقت فوق تركيز النهارده والمهام فوق العادات.")}</p>
+      )}
       <button className="text-action" onClick={() => save()}>
         {t("Restore default layout", "رجّع الترتيب الأساسي")}
       </button>

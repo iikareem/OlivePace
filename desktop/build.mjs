@@ -52,7 +52,7 @@ for (const file of ["olivepace.svg", "google.png", "icon-192.png", "grove-mornin
 for (const name of ["dashboard", "floating"]) {
   const main = name === "dashboard";
   const page = `<!doctype html>
-<html lang="en" dir="ltr" data-palette="olive" data-theme="system">
+<html lang="en" dir="ltr" data-palette="classic" data-theme="system">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

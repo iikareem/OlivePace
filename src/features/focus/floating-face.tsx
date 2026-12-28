@@ -27,7 +27,7 @@ export function FloatingFace({ view, display, change, action, close, drag }: Pro
   const exit = t("Close floating timer", "اقفل المؤقت العايم");
   return (
     <section className="float-face" aria-label={t("Floating timer", "المؤقت العايم")}
-      style={{ "--progress-color": view.accent || "var(--color-primary)" } as CSSProperties}
+      style={{ "--digit-tint": view.accent || undefined } as CSSProperties}
       data-display={display}>
       {display === "expanded" && (
         <div className="float-detail">

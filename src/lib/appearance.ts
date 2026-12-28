@@ -1,4 +1,4 @@
-import { directionFor, palettes, parsePreferences, preferenceCookies, type Preferences } from "./preferences";
+import { defaultPalette, directionFor, palettes, parsePreferences, preferenceCookies, type Preferences } from "./preferences";
 
 const key = "olivepace:appearance:v1";
 
@@ -17,7 +17,7 @@ export function localPreferences() {
   return parsePreferences(root.lang, root.dataset.theme, root.dataset.palette);
 }
 
-export function applyAppearance({ locale, theme, palette = "olive" }: Preferences, doc = document) {
+export function applyAppearance({ locale, theme, palette = defaultPalette }: Preferences, doc = document) {
   const root = doc.documentElement;
   root.lang = locale;
   root.dir = directionFor(locale);

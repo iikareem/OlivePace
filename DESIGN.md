@@ -26,9 +26,25 @@ Keep progress toward the optional daily target distinct from the active countdow
 
 ## Appearance, alerts and floating controls
 
-Keep the header mode switch. In Settings, separate System, Light and Dark from an eight-choice palette selector with miniature surface, text and action previews. Use semantic canvas, panel, divider, selected state, text, focus, control and status colors on every surface. Olive is the default. Ocean, Lavender, Sakura, Autumn, Sand, Graphite and Mint remain available with rewards off. Preserve deliberate timer accent overrides.
+Keep the header mode switch. In Settings, separate System, Light and Dark from a nine-choice palette selector with miniature surface, text and action previews. Use semantic canvas, panel, divider, selected state, text, focus, control and status colors on every surface. OlivePace Classic is the default. Keep the user's existing selection. Olive, Ocean, Lavender, Sakura, Autumn, Sand, Graphite and Mint remain available with rewards off. Always resolve the ring, track, progress bars and indicators from the active palette. Keep any saved custom timer color as a subtle digit tint.
 
 Group phase sound choices with labeled previews, a single volume control, mute and optional ticking. Keep notifications and the chosen device distinct. Use concise permission feedback without modal interruptions. Add a floating action beside timer settings. Minimal hides chrome until interaction, Compact adds controls and progress, Expanded adds task and phase. Mirror controls in Arabic and isolate digits left to right. A fallback floats inside the app only.
+
+## OlivePace Classic
+
+The production design at `09b5c5b` defines the default. Keep its system font, spacing, card borders, shadows and controls. On desktop, stack the timer above daily progress and Today’s tasks above habits in independent columns. Mirror the two stacks in Arabic. Keep custom orders and sizes independent of palette choice. The live timer link and page cards share the same centered content width.
+
+| Token | Light | Dark |
+| --- | --- | --- |
+| Canvas | `#F5F8F7` | `#101816` |
+| Surface | `#FFFFFF` | `#1B2522` |
+| Main text | `#172822` | `#EDF6F2` |
+| Secondary text | `#52665E` | `#B4C8BF` |
+| Action fill | `#086B5B` | `#90E4CD` |
+| Text on action | `#FFFFFF` | `#10392F` |
+| Active navigation | `#E2F1EB` | `#233E35` |
+| Divider | `#D5DED9` | `#394944` |
+| Timer track | `#EAF0ED` | `#13201C` |
 
 ## Olive visual tokens
 

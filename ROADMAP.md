@@ -59,7 +59,7 @@ Covers G1. Keep rules configurable. Starting values below are proposals.
 
 These four owner additions extend M2.3 and U1 without changing the accepted baseline. Keep each available without payments, XP or unlocks.
 
-- [ ] **M7.3 · Color themes (U2).** Verify eight free palettes in three appearance modes with immediate previews, semantic contrast, bilingual layouts, startup persistence, backup and profile synchronization.
+- [ ] **M7.3 · Color themes (U2).** Verify nine free palettes including the OlivePace Classic default in three appearance modes with immediate previews, semantic contrast, bilingual layouts, startup persistence, backup and profile synchronization. Preserve custom layouts. Verify the original two independent Today stacks, theme-aware timer indicators and aligned live banners.
 - [ ] **M7.4 · Sounds and notifications (F4).** Verify independent phase sounds and notification permissions, offline playback and preview, mute, volume, opt-in ticking, alert ownership, and duplicate suppression across tabs, reconnects and synchronized devices.
 - [ ] **M7.5 · Floating timer (F5).** Verify three display modes, all three timers, resize, pause, resume, finish and non-destructive close in supported browser PiP and the fallback. Check elapsed time after backgrounding and one completion per session.
 - [ ] **M7.6 · Desktop (D2).** Assess Tauri compatibility and share the frontend. Verify unsigned installation, an always-on-top timer, tray lifecycle, startup setting, shortcuts, native alerts, secure sign-in and shutdown on Windows. Provide Linux packaging and preserve macOS architectural compatibility. Record platform-specific blockers separately.

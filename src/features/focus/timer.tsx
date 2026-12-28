@@ -52,7 +52,7 @@ export function Timer({ screen, large = false }: { screen: Screen; large?: boole
   const close = () => setEdit(null);
   return (
     <div
-      style={{ "--timer-color": profile.accent || "var(--color-primary)" } as CSSProperties}
+      style={{ "--digit-tint": profile.accent || undefined } as CSSProperties}
       data-scene={profile.background}
       className={`timer-panel op-panel ${large ? "timer-large" : ""} ${compact ? "timer-compact" : ""}`}
     >
@@ -122,12 +122,12 @@ export function Timer({ screen, large = false }: { screen: Screen; large?: boole
       <div className="dial" data-style={profile.style}>
         {profile.style === "circular" && (
           <svg viewBox="0 0 220 220" aria-hidden="true">
-            <circle cx="110" cy="110" r="103" stroke="var(--color-tint)" />
+            <circle cx="110" cy="110" r="103" className="timer-track" />
             <circle
               cx="110"
               cy="110"
               r="103"
-              stroke="var(--timer-color)"
+              className="timer-progress"
               pathLength="1"
               strokeDasharray={`${fraction} 1`}
               strokeLinecap="round"

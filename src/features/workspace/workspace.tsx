@@ -16,7 +16,7 @@ import {
   Timer as TimerIcon,
 } from "lucide-react";
 import { PreferencesBar } from "../sign-in/preferences-bar";
-import type { Preferences } from "@/lib/preferences";
+import { defaultPalette, type Preferences } from "@/lib/preferences";
 import { applyAppearance } from "@/lib/appearance";
 import { digits, readClock } from "../focus/clock";
 import { SettingsPage } from "./settings";
@@ -78,7 +78,7 @@ export function Workspace({
   const [more, setMore] = useState(false);
   const locale = data.language ?? preferences.locale;
   const theme = data.theme ?? preferences.theme;
-  const palette = data.palette ?? preferences.palette ?? "olive";
+  const palette = data.palette ?? preferences.palette ?? defaultPalette;
   const t = (en: string, ar: string) => (locale === "en" ? en : ar);
   const day = localDay(now);
   const home = data.home;
@@ -215,57 +215,59 @@ export function Workspace({
         )}
       </aside>
       <main className="workspace-main">
-        <header className="workspace-head">
-          <div>
-            <p className="subtle">
-              {new Date(now).toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric" })}
+        <div className="workspace-content">
+          <header className="workspace-head">
+            <div>
+              <p className="subtle">
+                {new Date(now).toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric" })}
+              </p>
+              <h1 id="page-title" tabIndex={-1}>
+                {titles[page]}
+              </h1>
+            </div>
+            <PreferencesBar
+              locale={locale}
+              theme={theme}
+              onLanguageChange={(language) => update({ language })}
+              onThemeChange={(theme) => update({ theme })}
+            />
+          </header>
+          {status}
+          {current && page !== "focus" && (page !== "today" || hiddenTimer) && (
+            <a className="active-strip" href="#focus">
+              <TimerIcon size={17} />
+              {t("Current timer", "المؤقت الحالي")}{" "}
+              <bdi dir="ltr">{digits(current.remaining ?? current.elapsed, current.remaining !== null)}</bdi>
+              <ChevronRight size={16} />
+            </a>
+          )}
+          {page === "today" && <Today screen={screen} phone={phone} />}
+          {page === "focus" && (
+            <div className="focus-page">
+              <Timer screen={screen} large />
+              <Capture screen={screen} />
+              <TaskList screen={screen} queue />
+              <History screen={screen} />
+            </div>
+          )}
+          {page === "plan" && <Plan screen={screen} />}
+          {page === "habits" && <Habits screen={screen} />}
+          {page === "goals" && <Goals screen={screen} />}
+          {page === "insights" && <Reports screen={screen} />}
+          {page === "garden" && data.rewards !== "off" && <Garden screen={screen} />}
+          {(page === "settings" || (page === "garden" && data.rewards === "off")) && (
+            <SettingsPage screen={screen}>
+              <DataTools screen={screen} replace={(record) => onChange(record, true)} />
+              {accountActions}
+            </SettingsPage>
+          )}
+          {preview && (
+            <p className="mobile-only preview-label">
+              <FlaskConical size={16} />
+              {t("Local preview · Sample data", "معاينة محلية · بيانات تجريبية")}
             </p>
-            <h1 id="page-title" tabIndex={-1}>
-              {titles[page]}
-            </h1>
-          </div>
-          <PreferencesBar
-            locale={locale}
-            theme={theme}
-            onLanguageChange={(language) => update({ language })}
-            onThemeChange={(theme) => update({ theme })}
-          />
-        </header>
-        {status}
-        {current && page !== "focus" && (page !== "today" || hiddenTimer) && (
-          <a className="active-strip" href="#focus">
-            <TimerIcon size={17} />
-            {t("Current timer", "المؤقت الحالي")}{" "}
-            <bdi dir="ltr">{digits(current.remaining ?? current.elapsed, current.remaining !== null)}</bdi>
-            <ChevronRight size={16} />
-          </a>
-        )}
-        {page === "today" && <Today screen={screen} phone={phone} />}
-        {page === "focus" && (
-          <div className="focus-page">
-            <Timer screen={screen} large />
-            <Capture screen={screen} />
-            <TaskList screen={screen} queue />
-            <History screen={screen} />
-          </div>
-        )}
-        {page === "plan" && <Plan screen={screen} />}
-        {page === "habits" && <Habits screen={screen} />}
-        {page === "goals" && <Goals screen={screen} />}
-        {page === "insights" && <Reports screen={screen} />}
-        {page === "garden" && data.rewards !== "off" && <Garden screen={screen} />}
-        {(page === "settings" || (page === "garden" && data.rewards === "off")) && (
-          <SettingsPage screen={screen}>
-            <DataTools screen={screen} replace={(record) => onChange(record, true)} />
-            {accountActions}
-          </SettingsPage>
-        )}
-        {preview && (
-          <p className="mobile-only preview-label">
-            <FlaskConical size={16} />
-            {t("Local preview · Sample data", "معاينة محلية · بيانات تجريبية")}
-          </p>
-        )}
+          )}
+        </div>
       </main>
       {more && (
         <nav className="more-menu mobile-only" id="more-links" aria-label={t("More", "المزيد")}>

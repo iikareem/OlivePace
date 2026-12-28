@@ -1,6 +1,6 @@
 import { appearanceBoot } from "@/lib/appearance";
 import type { ReactNode } from "react";
-import { directionFor } from "@/lib/preferences";
+import { defaultPalette, directionFor } from "@/lib/preferences";
 import { requestPreferences } from "@/lib/request-preferences";
 import { OfflineSupport } from "@/features/sync/register";
 import "./globals.css";
@@ -11,13 +11,13 @@ export const metadata = {
 };
 export const viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f8f2" },
-    { media: "(prefers-color-scheme: dark)", color: "#141811" },
+    { media: "(prefers-color-scheme: light)", color: "#f5f8f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#101816" },
   ],
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const { locale, theme, palette = "olive" } = await requestPreferences();
+  const { locale, theme, palette = defaultPalette } = await requestPreferences();
   return (
     <html lang={locale} dir={directionFor(locale)} data-theme={theme} data-palette={palette} suppressHydrationWarning>
       <head>

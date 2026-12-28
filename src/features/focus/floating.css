@@ -50,6 +50,7 @@
   text-overflow: ellipsis;
 }
 .float-face bdi {
+  color: color-mix(in srgb, var(--digit-tint, var(--color-ink)) 18%, var(--color-ink));
   font-size: clamp(1.75rem, min(22cqi, 42cqb), 10rem);
   font-weight: 580;
   font-variant-numeric: tabular-nums;
@@ -69,12 +70,12 @@
   border-radius: 5px;
   overflow: hidden;
   appearance: none;
-  background: var(--color-tint);
-  accent-color: var(--progress-color);
+  background: var(--timer-track);
+  accent-color: var(--timer-accent);
 }
-.float-face progress::-webkit-progress-bar { background: var(--color-tint); }
-.float-face progress::-webkit-progress-value { background: var(--progress-color); }
-.float-face progress::-moz-progress-bar { background: var(--progress-color); }
+.float-face progress::-webkit-progress-bar { background: var(--timer-track); }
+.float-face progress::-webkit-progress-value { background: var(--timer-accent); }
+.float-face progress::-moz-progress-bar { background: var(--timer-accent); }
 .float-controls {
   display: flex;
   align-items: center;

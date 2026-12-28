@@ -1,3 +1,4 @@
+import { dashboardColumns } from "./layout";
 import { useSyncExternalStore } from "react";
 import { scheduled } from "../progress/progress";
 import { TaskList } from "../planning/tasks";
@@ -121,36 +122,25 @@ export function usePhoneLayout() {
 
 export function Today({ screen, phone }: { screen: Screen; phone: boolean }) {
   const layout = screen.data.layouts?.[phone ? "phone" : "desktop"];
-  if (layout) {
-    const cards = {
-      timer: <Timer screen={screen} />,
-      daily: <DailyFocus screen={screen} />,
-      tasks: <TaskList screen={screen} today />,
-      habits: <HabitsList screen={screen} />,
-      goals: <GoalsList screen={screen} />,
-    };
-    return (
-      <div className="today-grid items-start">
-        {layout
-          .filter((w) => !w.hidden)
-          .map((w) => (
-            <div className={w.large ? (phone ? "widget-small" : "col-span-full") : ""} key={w.id}>
-              {cards[w.id]}
+  const cards = {
+    timer: <Timer screen={screen} />,
+    daily: <DailyFocus screen={screen} />,
+    tasks: <TaskList screen={screen} today />,
+    habits: <HabitsList screen={screen} />,
+    goals: <GoalsList screen={screen} />,
+  };
+  return (
+    <div className="today-grid items-start" data-dashboard="">
+      {dashboardColumns(layout, phone).map(({ widgets, wide }) => (
+        <div className={wide ? "op-stack col-span-full" : "op-stack"} key={widgets[0]!.id}>
+          {widgets.map((widget) => (
+            <div key={widget.id} data-widget={widget.id}
+              className={phone && widget.large ? "widget-small" : undefined}>
+              {cards[widget.id]}
             </div>
           ))}
-      </div>
-    );
-  }
-  return (
-    <div className="today-grid">
-      <div className="op-stack">
-        <Timer screen={screen} />
-        <DailyFocus screen={screen} />
-      </div>
-      <div className="op-stack">
-        <TaskList screen={screen} today />
-        <HabitsList screen={screen} />
-      </div>
+        </div>
+      ))}
     </div>
   );
 }

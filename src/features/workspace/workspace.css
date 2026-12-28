@@ -116,7 +116,7 @@
   padding: clamp(20px, 3.5vw, 56px);
   padding-block-start: 32px;
 }
-.workspace-main > * {
+.workspace-content {
   width: min(100%, 1160px);
   margin-inline: auto;
 }
@@ -142,11 +142,12 @@
 }
 .focus-page {
   max-width: 760px;
+  margin-inline: auto;
 }
 .op-panel {
   border: 1px solid var(--edge);
   border-radius: 21px;
-  box-shadow: 0 3px 14px color-mix(in srgb, var(--color-shadow) 42%, transparent);
+  box-shadow: 0 3px 14px var(--panel-shadow);
   background: var(--color-surface);
   padding: 20px 24px;
   min-width: 0;
@@ -286,7 +287,7 @@
   padding: 24px;
 }
 .op-dialog::backdrop {
-  background: #061d1885;
+  background: var(--dialog-overlay);
 }
 .timer-panel {
   display: flex;
@@ -322,7 +323,7 @@
 .op-tabs button[aria-pressed="true"] {
   background: var(--color-surface);
   color: var(--color-primary);
-  box-shadow: 0 1px 4px var(--color-shadow);
+  box-shadow: 0 1px 4px var(--tab-shadow);
   font-weight: 620;
 }
 .task-picker {
@@ -359,7 +360,14 @@
   width: 100%;
   height: 100%;
 }
+.timer-track {
+  stroke: var(--timer-track);
+}
+.timer-progress {
+  stroke: var(--timer-accent);
+}
 .dial .digits {
+  color: color-mix(in srgb, var(--digit-tint, var(--color-ink)) 18%, var(--color-ink));
   font-size: 21cqi;
   letter-spacing: -0.055em;
   font-variant-numeric: tabular-nums;
@@ -387,10 +395,10 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--color-line);
+  background: var(--timer-marker);
 }
 .rounds i[data-done="true"] {
-  background: var(--color-primary);
+  background: var(--timer-accent);
 }
 .daily-focus {
   position: relative;
@@ -444,11 +452,21 @@
 .daily-focus progress {
   width: 58%;
 }
-.active-strip {
+.workspace .active-strip {
+  display: flex;
+  width: 100%;
+  padding-inline: 12px;
+  flex-wrap: wrap;
   background: var(--soft);
   color: var(--color-primary);
   margin-bottom: 18px;
   font-weight: 550;
+}
+.active-strip bdi {
+  font-variant-numeric: tabular-nums;
+}
+.active-strip:dir(rtl) svg:last-child {
+  transform: scaleX(-1);
 }
 .mobile-only {
   display: none;
@@ -517,7 +535,7 @@
     border-radius: 18px;
     border: 1px solid var(--color-line);
     background: var(--color-surface);
-    box-shadow: 0 10px 45px #0a1b1930;
+    box-shadow: 0 10px 45px var(--menu-shadow);
     padding: 12px;
     z-index: 2;
   }
@@ -530,7 +548,7 @@
   .today-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .workspace-main > * {
+  .workspace-content {
     max-width: 620px;
   }
   .workspace-main {
@@ -849,13 +867,20 @@
   border-radius: 10px;
 }
 .dial[data-style="bar"] progress {
-  accent-color: var(--timer-color);
+  accent-color: var(--timer-accent);
+  background: var(--timer-track);
+}
+.dial[data-style="bar"] progress::-webkit-progress-bar {
+  background: var(--timer-track);
 }
 .dial[data-style="bar"] progress::-webkit-progress-value {
-  background: var(--timer-color);
+  background: var(--timer-accent);
+}
+.dial[data-style="bar"] progress::-moz-progress-bar {
+  background: var(--timer-accent);
 }
 .dial:is([data-style="digital"], [data-style="minimal"]) .digits {
-  color: color-mix(in srgb, var(--timer-color) 38%, var(--color-ink));
+  color: color-mix(in srgb, var(--digit-tint, var(--timer-accent)) 32%, var(--color-ink));
 }
 .sync-info {
   margin-block-end: 12px;
@@ -890,11 +915,14 @@
 .palette-grid {
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 106px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr));
 }
 .palette-grid button {
   min-width: 0;
   padding: 10px;
+  line-height: 1.3;
+  text-align: start;
+  overflow-wrap: anywhere;
   justify-content: start;
   gap: 8px;
   font-size: 0.875rem;

@@ -1,6 +1,19 @@
 /* Semantic pairs are always light, dark. Swatches use these same tokens. */
 
 :root,
+[data-palette="classic"] {
+  --color-canvas: light-dark(#f5f8f7, #101816);
+  --color-surface: light-dark(#ffffff, #1b2522);
+  --color-ink: light-dark(#172822, #edf6f2);
+  --color-secondary: light-dark(#52665e, #b4c8bf);
+  --color-primary: light-dark(#086b5b, #90e4cd);
+  --color-on-primary: light-dark(#ffffff, #10392f);
+  --color-inactive: light-dark(#416f61, #87bfaf);
+  --color-line: light-dark(#d5ded9, #394944);
+  --color-tint: light-dark(#eaf0ed, #13201c);
+  --color-selected: light-dark(#e2f1eb, #233e35);
+}
+
 [data-palette="olive"] {
   --color-canvas: light-dark(#f6f8f2, #141811);
   --color-surface: light-dark(#ffffff, #20261b);
@@ -110,5 +123,19 @@
   --color-warning: light-dark(#89420c, #ffc289);
   --color-success: light-dark(#0a6245, #83ddb0);
   --color-shadow: color-mix(in srgb, var(--color-ink) 6%, transparent);
+  --panel-shadow: color-mix(in srgb, var(--color-shadow) 42%, transparent);
+  --tab-shadow: var(--color-shadow);
+  --menu-shadow: color-mix(in srgb, var(--color-ink) 18%, transparent);
+  --dialog-overlay: color-mix(in srgb, var(--color-ink) 48%, transparent);
+  --timer-accent: var(--color-primary);
+  --timer-track: var(--color-tint);
+  --timer-marker: var(--color-line);
   accent-color: var(--color-primary);
+}
+
+:root[data-palette="classic"] {
+  --panel-shadow: #112f2305;
+  --tab-shadow: #0c38251a;
+  --menu-shadow: #0a1b1930;
+  --dialog-overlay: #061d1885;
 }

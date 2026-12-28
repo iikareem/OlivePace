@@ -10,12 +10,18 @@ from workspace import Workspace
 
 class Personalization(Workspace):
     def themes(self):
-        self.go("settings")
+        self.go("focus")
+        self.click("Start focus")
+        start = self.state("data.clock")
+        timer = self.d.current_window_handle
+        self.d.switch_to.new_window("tab")
+        styles = self.d.current_window_handle
+        self.d.get(self.url + "#settings")
         schemes = {}
         for mode in ("light", "dark", "system"):
             Select(self.css("select[name=appearance]")).select_by_value(mode)
             seen = set()
-            for palette in ("olive", "ocean", "lavender", "sakura", "autumn", "sand", "graphite", "mint"):
+            for palette in ("classic", "olive", "ocean", "lavender", "sakura", "autumn", "sand", "graphite", "mint"):
                 self.press(self.css(f".palette-grid button[data-palette={palette}]"))
                 self.css(f"html[data-theme={mode}][data-palette={palette}] .palette-grid [aria-pressed=true]")
                 colors = self.d.execute_script("""
@@ -24,11 +30,21 @@ class Personalization(Workspace):
                       color(".op-panel","color"), color(".palette-grid [aria-pressed=true] span","backgroundColor")];
                 """)
                 assert colors[0] != colors[2] and colors[3] != colors[0], "Invisible palette " + palette
+                self.d.switch_to.window(timer)
+                self.css(f"html[data-theme={mode}][data-palette={palette}] .timer-progress")
+                ring, track = self.d.execute_script("""
+                    return ['.timer-progress','.timer-track'].map(s=>getComputedStyle(document.querySelector(s)).stroke)
+                """)
+                assert ring == colors[3] and ring != track, f"Wrong ring or track on {palette} {mode}"
+                if palette == "classic" and mode == "dark":
+                    assert (ring, track) == ("rgb(144, 228, 205)", "rgb(19, 32, 28)"), "Classic timer mismatch"
+                self.d.switch_to.window(styles)
                 seen.add(tuple(colors))
-            assert len(seen) == 8, "Palette tokens failed in " + mode
+            assert len(seen) == 9, "Palette tokens failed in " + mode
             schemes[mode] = seen
         assert schemes["light"].isdisjoint(schemes["dark"]), "Dark mode unchanged"
         assert schemes["system"] in (schemes["light"], schemes["dark"]), "System mode mismatch"
+        assert self.state("data.clock") == start, "Changing colors interrupted the session"
         self.d.refresh()
         self.css("html[data-theme=system][data-palette=mint] .palette-grid button[data-palette=mint][aria-pressed=true]")
         self.d.execute_cdp_cmd("Emulation.setEmulatedMedia", {
@@ -41,7 +57,10 @@ class Personalization(Workspace):
         self.fits("mobile Arabic appearance and sounds")
         self.d.set_window_size(1280, 900)
         self.click("English")
-        print("PASS  24 color/mode combinations, OS change, persistence, mobile RTL")
+        self.d.close()
+        self.d.switch_to.window(timer)
+        self.css("html[dir=ltr] .timer-progress")
+        print("PASS  27 color/mode combinations, live ring with unchanged session, OS change, persistence, mobile RTL")
 
     def sound(self):
         self.go("settings")

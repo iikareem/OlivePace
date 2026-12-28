@@ -210,7 +210,7 @@ export function ProfileEditor({ screen, close }: { screen: Screen; close: () => 
               </select>
             </label>
             <label>
-              {t("Timer color", "لون المؤقت")}
+              {t("Timer digit tint", "درجة لون أرقام المؤقت")}
               <input
                 type="color"
                 defaultValue={draft.accent || undefined}

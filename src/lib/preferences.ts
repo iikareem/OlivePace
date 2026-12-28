@@ -1,6 +1,7 @@
 export type Locale = "en" | "ar-EG";
 export type Theme = "system" | "light" | "dark";
-export const palettes = ["olive", "ocean", "lavender", "sakura", "autumn", "sand", "graphite", "mint"] as const;
+export const defaultPalette = "classic";
+export const palettes = [defaultPalette, "olive", "ocean", "lavender", "sakura", "autumn", "sand", "graphite", "mint"] as const;
 export type Palette = (typeof palettes)[number];
 export type Preferences = { locale: Locale; theme: Theme; palette?: Palette };
 

@@ -4,6 +4,7 @@ import { copy } from "../sign-in/copy";
 import type { Screen } from "./model";
 
 const labels: Record<Palette, [string, string]> = {
+  classic: ["OlivePace Classic", "أوليف بيس كلاسيك"],
   olive: ["Olive", "زيتوني"],
   ocean: ["Ocean", "بحر"],
   lavender: ["Lavender", "لافندر"],

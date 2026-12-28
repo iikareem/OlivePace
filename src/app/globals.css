@@ -4,16 +4,17 @@
 
 @theme {
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
-  --color-canvas: #f6f8f2;
-  --color-surface: #ffffff;
-  --color-ink: #202b19;
-  --color-secondary: #53634b;
-  --color-primary: #48652b;
-  --color-on-primary: #ffffff;
-  --color-inactive: #536f3f;
-  --color-line: #d5dfca;
-  --color-tint: #ecf1e6;
-  --color-selected: #e4efda;
+  /* Register the utility names. The unlayered palette supplies actual colors. */
+  --color-canvas: Canvas;
+  --color-surface: Canvas;
+  --color-ink: CanvasText;
+  --color-secondary: CanvasText;
+  --color-primary: AccentColor;
+  --color-on-primary: AccentColorText;
+  --color-inactive: GrayText;
+  --color-line: ButtonBorder;
+  --color-tint: Canvas;
+  --color-selected: SelectedItem;
   --color-sky: light-dark(#f9e7c5, #05252a);
   --color-tagline: light-dark(#1e3d30, #fff5da);
 }
