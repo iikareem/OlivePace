@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { desktopHost } from "@/lib/desktop";
+import { desktopHost } from "../src/lib/desktop";
 
 const projectKey = "olivepace:project:v1";
 const projectUrl = /^https:\/\/[a-z0-9]{20}\.supabase\.co$/;
@@ -10,6 +10,9 @@ export function validateProject(url: string, key: string) {
 }
 
 export function publicConfig(): { url: string; key: string } | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (url && key && validateProject(url, key)) return { url, key };
   try {
     const project = JSON.parse(localStorage.getItem(projectKey) ?? "null");
     return project && validateProject(project.url, project.key) ? project : null;

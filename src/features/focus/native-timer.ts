@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef } from "react";
-import { desktopHost, type Shortcut } from "@/lib/desktop";
+import { desktopHost, restoreDesktop, type Shortcut } from "@/lib/desktop";
 import type { Screen } from "../workspace/model";
 import { currentTime } from "../sync/clock-source";
 import { timerCommand, windowSizes, type Display, type TimerCommand, type TimerView } from "./companion-window";
@@ -56,6 +56,7 @@ export function useNativeTimer(
       host.status("OlivePace");
     };
   }, []);
+  useEffect(() => { void restoreDesktop(view.locale); }, [view.locale]);
   const { t } = screen;
   const state = view.status === "paused" ? t("Paused", "متوقّف مؤقتًا")
     : view.status === "reached" ? t("Time’s up", "الوقت خلص")

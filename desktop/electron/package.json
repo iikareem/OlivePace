@@ -1,0 +1,27 @@
+{
+  "name": "olivepace",
+  "productName": "OlivePace",
+  "version": "0.1.0",
+  "description": "OlivePace — Grow at your own pace.",
+  "author": "OlivePace contributors",
+  "private": true,
+  "main": "dist/main.cjs",
+  "scripts": {
+    "assets": "node ../build.mjs electron",
+    "check": "tsc -p tsconfig.json",
+    "package:win": "npm run assets && electron-builder --win nsis --x64 --publish never",
+    "package:msi": "npm run assets && electron-builder --win msi --x64 --publish never",
+    "stage:linux": "electron-builder --linux dir --x64 --publish never --config.directories.output=../../artifacts/desktop/linux",
+    "package:linux:cross": "npm run assets && npm run stage:linux && python ../../scripts/package_linux.py",
+    "package:linux": "npm run assets && electron-builder --linux AppImage deb --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "semver@7": "7.8.6",
+    "minimatch@>=7": "11.0.28",
+    "tar@7": "8.2.3"
+  }
+}

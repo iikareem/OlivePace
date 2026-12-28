@@ -56,6 +56,23 @@ export function desktopOptions() {
   return initialDesktop;
 }
 
+let trayLocale: Locale | undefined;
+let settingsUnavailable = false;
+
+export function desktopSettingsUnavailable() {
+  return settingsUnavailable;
+}
+
+export async function restoreDesktop(locale: Locale) {
+  if (!desktopHost() || locale === trayLocale) return;
+  try {
+    await configureDesktop(locale);
+  } catch {
+    // An unavailable shortcut must not lock the owner out of the app.
+    settingsUnavailable = true;
+  }
+}
+
 export async function configureDesktop(locale: Locale, next?: DesktopOptions) {
   const host = desktopHost();
   if (!host) return;
@@ -63,4 +80,6 @@ export async function configureDesktop(locale: Locale, next?: DesktopOptions) {
   if (!validDesktop(settings)) throw new Error("Invalid shortcut");
   const startup = await host.configure(settings, !!next, locale);
   localStorage.setItem(key, JSON.stringify({ ...settings, startup }));
+  trayLocale = locale;
+  settingsUnavailable = false;
 }

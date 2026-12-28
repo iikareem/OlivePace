@@ -3,6 +3,7 @@ import { Buffer } from "node:buffer";
 import { fileURLToPath, URL } from "node:url";
 import { resolve, join } from "node:path";
 import process from "node:process";
+import { parseEnv } from "node:util";
 import { build } from "esbuild";
 import postcss from "postcss";
 import tailwind from "@tailwindcss/postcss";
@@ -16,6 +17,20 @@ const ui = electron ? join(dest, "ui") : dest;
 const icons = join(root, "src-tauri/icons");
 await Promise.all([ui, icons].map((path) => mkdir(path, { recursive: true })));
 
+// Only forward the same two public values used by the Next client. A build
+// without them asks for a project on first run. Never inline process.env.
+const local = await readFile(join(root, ".env.local"), "utf8").then(parseEnv, (error) => {
+  if (error.code !== "ENOENT") throw error;
+  return {};
+});
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? local.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const publishable = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+  ?? local.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
+if ((url || publishable) && (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)
+    || !/^sb_publishable_[A-Za-z0-9_-]{16,200}$/.test(publishable))) {
+  throw new Error("Use a hosted project URL and public publishable key, or omit both.");
+}
+
 const frontend = {
   absWorkingDir: desktop,
   tsconfig: "tsconfig.json",
@@ -25,7 +40,11 @@ const frontend = {
   minify: true,
   target: "es2022",
   loader: { ".css": "empty" },
-  define: { "process.env.NODE_ENV": '"production"' },
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    "process.env.NEXT_PUBLIC_SUPABASE_URL": JSON.stringify(url),
+    "process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(publishable),
+  },
 };
 const compiled = await build({ ...frontend, write: false });
 for (const file of compiled.outputFiles) {

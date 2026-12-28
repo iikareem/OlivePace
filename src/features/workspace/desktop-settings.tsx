@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { configureDesktop, desktopOptions, shortcuts } from "@/lib/desktop";
+import { configureDesktop, desktopOptions, desktopSettingsUnavailable, shortcuts } from "@/lib/desktop";
 import type { Screen } from "./model";
 
 export function DesktopSettings({ screen }: { screen: Screen }) {
   const { t, locale } = screen;
   const [draft, set] = useState(desktopOptions);
-  const [status, report] = useState<"editing" | "busy" | "error" | "saved">("editing");
+  const [status, report] = useState<"editing" | "busy" | "error" | "saved">(
+    () => desktopSettingsUnavailable() ? "error" : "editing",
+  );
   const labels = {
     toggle: t("Start, pause or resume", "ابدأ أو وقّف مؤقتًا أو كمّل"),
     focus: t("Show Focus", "افتح التركيز"),

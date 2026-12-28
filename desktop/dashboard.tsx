@@ -4,7 +4,7 @@ import { Account } from "@/features/sync/account";
 import { SignIn } from "@/features/sign-in/sign-in";
 import { PreferencesBar } from "@/features/sign-in/preferences-bar";
 import { applyAppearance, localPreferences } from "@/lib/appearance";
-import { configureDesktop, desktopHost } from "@/lib/desktop";
+import { desktopHost, restoreDesktop } from "@/lib/desktop";
 import { browserClient, connectProject, publicConfig } from "./client";
 
 const initial = localPreferences();
@@ -63,10 +63,7 @@ function Setup() {
 
 async function start() {
   if (!desktopHost()) throw new Error("Native host unavailable");
-  await configureDesktop(initial.locale).catch(() => {
-    // A shortcut being in use must not lock the account out of the app.
-    window.dispatchEvent(new Event("olivepace:desktop-settings-error"));
-  });
+  await restoreDesktop(initial.locale);
   if (!publicConfig()) return root.render(<Setup />);
   if (!navigator.onLine) return root.render(<Account preferences={initial} />);
   const { data, error } = await browserClient().auth.getUser();

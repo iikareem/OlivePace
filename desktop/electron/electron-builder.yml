@@ -1,0 +1,42 @@
+appId: app.olivepace.desktop
+productName: OlivePace
+artifactName: OlivePace-${version}-${os}-${arch}.${ext}
+directories:
+  output: ../../artifacts/desktop
+files:
+  - dist/**/*
+asar: true
+npmRebuild: false
+afterPack: ./files.mjs
+publish: null
+win:
+  icon: ../../src-tauri/icons/icon.ico
+  signExecutable: false
+  target: [nsis, msi]
+nsis:
+  script: installer.nsi
+  installerLanguages: [en_US, ar_SA]
+  differentialPackage: false
+  packElevateHelper: false
+  perMachine: false
+  oneClick: false
+  allowElevation: false
+  createDesktopShortcut: false
+  createStartMenuShortcut: true
+  runAfterFinish: false
+  deleteAppDataOnUninstall: false
+msi:
+  perMachine: false
+  oneClick: false
+  createDesktopShortcut: false
+  createStartMenuShortcut: true
+  runAfterFinish: false
+linux:
+  icon: ../../src-tauri/icons
+  category: Office
+  maintainer: OlivePace contributors
+  target: [AppImage, deb]
+mac:
+  identity: null
+  category: public.app-category.productivity
+  target: [dir]
