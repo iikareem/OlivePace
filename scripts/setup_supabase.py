@@ -226,7 +226,7 @@ class Project:
         if not self.auth:
             raise Blocked("requires hosted redirect configuration access")
         if not self.auth["desktop"]:
-            raise Blocked("review the desktop loopback redirect in SETUP.md")
+            raise Blocked("review the desktop loopback redirect under Account setup in the README")
         return "desktop loopback rule present, sign-in still requires consent"
 
     def history(self):

@@ -41,16 +41,21 @@ def main():
     else:
         checks.report("Live OTP, Google and session persistence", "BLOCKED", "requires configured test project")
         checks.report("Live RLS, Realtime, timer and offline recovery", "BLOCKED", "requires signed-in sessions")
-    # Manual milestones remain open until the owner records acceptance. An
-    # accepted checkbox suppresses a reminder and never creates a live PASS.
-    roadmap = (ROOT / "ROADMAP.md").read_text(encoding="utf-8")
+    report_manual_checks(checks, ROOT)
+    return checks.summary()
+
+
+def report_manual_checks(checks, root):
+    # Public clones have no local acceptance record. A checked item only
+    # suppresses a reminder and never creates a live PASS.
+    path = root / "ROADMAP.md"
+    roadmap = path.read_text(encoding="utf-8") if path.is_file() else ""
     if any(f"- [x] **{item}" not in roadmap for item in ("M1.3", "M2.2", "M4.2", "M8.1")):
         checks.report("Device acceptance", "BLOCKED", "protected preview, installed phone and desktop journey")
-    missing_license = not any((ROOT / name).is_file() for name in ("LICENSE", "LICENSE.md", "LICENSE.txt"))
+    missing_license = not any((root / name).is_file() for name in ("LICENSE", "LICENSE.md", "LICENSE.txt"))
     if missing_license or "- [x] **M8.3" not in roadmap:
         checks.report("Public release", "BLOCKED", ("license, " if missing_license else "") +
                       "asset and privacy approval, hosting and release verification")
-    return checks.summary()
 
 
 if __name__ == "__main__":

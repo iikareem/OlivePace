@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
+from finish_setup import report_manual_checks
 from setup_live import EVENTS, GOOGLE, ISOLATION, REDIRECT, SWITCH, authorization, live_stamps, verify_live
 from setup_local import app_settings
 from setup_supabase import CALLBACK, Project, auth_requirements, configured_ref, local_versions, pending_versions
@@ -27,6 +28,19 @@ class SetupTests(unittest.TestCase):
         self.base = Path(tmp.name)
         self.state = self.base / "setup.json"
         self.checks = Checks(self.state)
+
+    def test_public_clone_has_no_manual_acceptance(self):
+        (self.base / "LICENSE").write_text("MIT", encoding="utf-8")
+        with redirect_stdout(io.StringIO()):
+            report_manual_checks(self.checks, self.base)
+        self.assertEqual(self.checks.results, {"Device acceptance": "BLOCKED", "Public release": "BLOCKED"})
+
+    def test_local_acceptance_suppresses_only_recorded_reminders(self):
+        records = ("M1.3", "M2.2", "M4.2", "M8.1")
+        (self.base / "ROADMAP.md").write_text("\n".join(f"- [x] **{item}**" for item in records), encoding="utf-8")
+        with redirect_stdout(io.StringIO()):
+            report_manual_checks(self.checks, self.base)
+        self.assertEqual(self.checks.results, {"Public release": "BLOCKED"})
 
     def test_resume_only_matching_passes(self):
         calls = []

@@ -69,6 +69,11 @@ def release_files(env):
         raise Blocked("Git index unavailable for secret checks")
     if any(path != ".env.example" for path in files.splitlines()):
         raise Failed("private setup file tracked in Git")
+    code, tracked = command(["git", "ls-files", "--cached", "--ignored", "--exclude-per-directory=.gitignore"])
+    if code:
+        raise Blocked("Git ignore rules unavailable for release checks")
+    if tracked.strip():
+        raise Failed("Git tracks files excluded by the project ignore rules")
     code, ignored = command(["git", "check-ignore", "--", *sensitive])
     if code or set(ignored.splitlines()) != set(sensitive):
         raise Failed("missing local secret exclusions")

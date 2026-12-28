@@ -71,9 +71,9 @@ OlivePace uses **Next.js App Router, React, strict TypeScript, and Tailwind CSS*
 | [One clock across views](src/features/focus) | The timer derives elapsed time from timestamps and active intervals. The dashboard, Focus view, and floating window share that state. Stale controls cannot finish a newer session. |
 | [Offline editing and recovery](src/features/sync) | IndexedDB stores an account-scoped cache and pending operations. Revision checks and operation IDs protect retries. Conflicting edits can be reviewed before choosing a version. |
 | [Account isolation](supabase/migrations) | Server-side session checks protect the private workspace. PostgreSQL row-level security and ownership checks restrict access to account data. |
-| [Shared desktop client](DESKTOP.md) | Tauri 2 and the Electron packaging fallback reuse the React workspace and timer. A local client entry keeps the web app’s server-side authentication intact. |
+| [Shared desktop client](desktop) | Tauri 2 and the Electron packaging fallback reuse the React workspace and timer. A local client entry keeps the web app’s server-side authentication intact. |
 
-**Project status.** The web app is in active development. Browser and database tests cover local workflows. Live multi-device sync, end-to-end sign-in, and native installer acceptance are still being verified. See the [roadmap](ROADMAP.md) and [verification record](PROGRESS.md).
+**Project status.** The web app is in active development. Browser and database tests cover local workflows. Live multi-device sync, end-to-end sign-in, and native installer acceptance are still being verified.
 
 ## Run locally
 
@@ -93,10 +93,28 @@ The private `/today` workspace requires a verified account. Without configuratio
 <details>
 <summary>Configure Supabase and test the installable build</summary>
 
-1. Follow the [setup checklist](SETUP.md#one-owner-checklist) for an isolated Free Supabase project. Back up the target, review the [migrations](supabase/migrations) and CLI dry run, and apply only an approved plan. The local database tests rehearse rollback and reapplication.
+1. Create an isolated project on the Supabase Free plan. Review the [migrations](supabase/migrations) in numeric order, back up the target, and inspect the Supabase CLI dry run before applying changes. The local database tests rehearse rollback and reapplication.
 2. Copy `.env.example` to `.env.local` and set only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Restart the server after changes. Keep service-role keys, OAuth secrets, and mail credentials out of the client.
 3. Configure email OTP with six-digit codes, expiry, resend limits, and a verified sender. Enable Google with the Supabase callback and allow the exact web redirect, such as `http://127.0.0.1:3000/auth/callback`. Use the same hostname throughout the flow. Verify both methods reach one confirmed account.
 4. For a production-mode PWA test, run `npm run build` followed by `npm start -- --hostname 127.0.0.1 --port 3100`. Use the matching callback for port 3100. Service workers run in production builds. After an online sign-in, the last verified account can reopen offline on that device. Close all tabs to activate a waiting update.
+
+</details>
+
+<details>
+<summary>Build the desktop app</summary>
+
+The desktop client requires a real account. Supply the two public Supabase settings at build time or on first launch. For Google sign-in, add `http://127.0.0.1:*/auth/callback/*` to the Supabase redirect allowlist. The system browser returns to a temporary loopback listener with a random port and path.
+
+After the root `npm ci`, install the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. For Windows, run
+
+```sh
+npm ci --prefix desktop
+npm --prefix desktop run check
+npm --prefix desktop run assets
+npm --prefix desktop run tauri -- --bundles nsis,msi
+```
+
+On Linux use `--bundles appimage,deb`. On macOS use `--bundles app`. Tauri writes to `src-tauri/target/release/bundle/`. The [Electron fallback](desktop/electron) has separate dependencies. Run `npm ci --prefix desktop/electron` followed by `npm --prefix desktop/electron run package:win` or `package:linux` on the target platform. Local builds are unsigned and may trigger operating system warnings.
 
 </details>
 
@@ -115,7 +133,7 @@ npm test
 npm run build
 ```
 
-Vitest covers the timer, workspace logic, synchronization, and disposable PostgreSQL tests. The [resumable setup runner](SETUP.md) runs with `python scripts/finish_setup.py`. It starts local servers when needed, leaves an existing development server running, and requires separate approvals for migrations and live test writes.
+Vitest covers the timer, workspace logic, synchronization, and disposable PostgreSQL tests. Run `python scripts/finish_setup.py` for the [resumable setup checks](scripts/finish_setup.py). The runner starts local servers as needed and requires separate approvals for migrations and live test writes. Device and release checks remain marked `BLOCKED` in a fresh clone until manually verified.
 
 <details>
 <summary>Browser tests, accessibility, and screenshot generation</summary>
@@ -142,13 +160,9 @@ npm run test:e2e
 | `python tests/e2e/readme_screenshots.py` | Regenerate the six gallery screenshots in a fresh preview with synthetic data |
 | `npm audit` | Check the npm dependency tree for known advisories |
 
-Set `OLIVEPACE_PORT` if the development server uses another port. For a single journey, run `npm run test:workspace -- portfolio`. The database tests use synthetic users in memory and need no Supabase credentials. Follow the [testing guidelines](AGENTS.md#working-rules) for targeted checks and historical suites.
+Set `OLIVEPACE_PORT` if the development server uses another port. For a single journey, run `npm run test:workspace -- portfolio`. The database tests use synthetic users in memory and need no Supabase credentials.
 
 </details>
-
-## Project documentation
-
-[Product requirements](PRD.md) · [Design system](DESIGN.md) · [Engineering decisions](ARCHITECTURE.md) · [Database](DATABASE.md) · [Desktop builds](DESKTOP.md) · [Release setup](SETUP.md)
 
 ## Open source and license
 
