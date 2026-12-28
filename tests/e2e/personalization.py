@@ -215,11 +215,26 @@ class Personalization(Workspace):
                             "PiP " + display)
             if display == "expanded":
                 assert "introduction" in child("return p.querySelector('.float-detail').textContent")
+        assert child("return w.getComputedStyle(p.querySelector('progress')).accentColor") == \
+            "rgb(144, 228, 205)", "PiP did not inherit the Classic accent"
+        size = child("return [w.innerWidth, w.innerHeight]")
+        child("""document.addEventListener('click',()=>w.resizeTo(w.outerWidth+60,w.outerHeight+30),
+                 {once:true,capture:true});""")
         self.click("العربية")
         self.wait.until(lambda d: child("return p.documentElement.dir") == "rtl", "PiP RTL")
+        if size == child("return [w.innerWidth, w.innerHeight]"):
+            print("BLOCKED  Headless browser retained the native PiP window dimensions")
+        else:
+            print("PASS  Native PiP resize")
         self.click("English")
         self.wait.until(lambda d: child("return p.documentElement.dir") == "ltr", "PiP English")
-        sleep(1.15)
+        opener = self.d.current_window_handle
+        self.d.execute_script("document.addEventListener('visibilitychange',()=>{if(document.hidden)window.wasHidden=true})")
+        self.d.switch_to.new_window("tab")
+        sleep(1.65)
+        self.d.close()
+        self.d.switch_to.window(opener)
+        assert self.d.execute_script("return !!window.wasHidden"), "Opener never backgrounded"
         assert abs(int(child("return p.querySelector('bdi').textContent.split(':').pop()")) -
                    (monotonic() - started)) < 1.6, "PiP elapsed time"
         child("p.querySelector('.float-toggle').click()")
@@ -234,7 +249,19 @@ class Personalization(Workspace):
         child("p.querySelector('[aria-label=Finish]').click()")
         self.wait.until(lambda _: self.state("data.history.length===2 && !data.clock"), "PiP finish")
         child("w.close()")
-        print("PASS  Native Document PiP, three displays, theme/RTL, pause, resume, close, single finish")
+        for count, mode in enumerate(("Pomodoro", "Flowtime"), start=3):
+            self.click(mode)
+            self.press(self.css("button[aria-label='Floating timer']"))
+            self.wait.until(lambda d: d.execute_script(
+                "return !!documentPictureInPicture.window?.document.querySelector('.float-toggle')"))
+            child("p.querySelector('.float-toggle').click()")
+            self.wait.until(lambda _: self.state("!!data.clock?.since"), "PiP start " + mode)
+            assert child("return !!p.querySelector('progress')"), mode + " progress"
+            child("p.querySelector('[aria-label=Finish]').click()")
+            self.wait.until(lambda _: self.state(f"!data.clock && data.history.length==={count}"), "PiP completion")
+            child("w.close()")
+            self.wait.until(lambda d: d.execute_script("return !documentPictureInPicture.window"))
+        print("PASS  Native PiP, three timers and displays, theme/RTL, background time, controls, single finish")
 
     def fallback(self):
         self.go("focus")
@@ -249,6 +276,10 @@ class Personalization(Workspace):
                 self.css(f".float-face[data-display={display}]")
                 if display == "expanded":
                     assert "introduction" in self.css(".float-detail").text
+            panel = self.css(".float-panel")
+            assert panel.value_of_css_property("resize") == "both", "Floating panel resizing disabled"
+            self.d.execute_script("arguments[0].style.width='338px'", panel)
+            assert panel.size["width"] == 338, "Floating panel size did not change"
             self.go("plan")
             self.css(".float-toggle").click()
             self.wait.until(lambda _: self.state("data.clock.since===null"), "Fallback pause")

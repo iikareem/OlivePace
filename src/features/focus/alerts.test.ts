@@ -47,12 +47,12 @@ it("classifies equal-duration breaks by rounds and a Flowtime rest as short", ()
 
 it("accepts old data and preserves free sound preferences without exporting device consent", () => {
   expect(dataSchema.safeParse(emptyData()).success).toBe(true);
-  const data = session();
+  const data = { ...session(), palette: "lavender" as const, theme: "dark" as const };
   const encoded = encodeBackup(data, 2000);
   expect(encoded).not.toContain(device);
   expect(data.clock!.alertDevice).toBe(device);
   const backup = decodeBackup(encoded);
-  expect(backup.audio).toEqual(audio);
+  expect(backup).toMatchObject({ audio, palette: "lavender", theme: "dark" });
   expect(backup.notifications).toBe(false);
   expect(backup.alertDevice).toBeUndefined();
   for (const patch of [{ volume: 101 }, { focus: "remote" }, { muted: 0 }])

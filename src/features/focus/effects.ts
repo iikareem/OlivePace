@@ -44,7 +44,15 @@ export function useFocusEffects({ data, device, detached, update, t, go, now: re
 
   useEffect(() => {
     if (due === null || due < currentTime()) return;
-    const id = window.setTimeout(() => onBoundary(due), Math.max(0, due - currentTime()) + 25);
+    // A Supabase clock correction can move the deadline after this timeout
+    // was armed. Check the corrected clock before attempting delivery.
+    let id: number;
+    const schedule = () => {
+      const remaining = due - currentTime();
+      if (remaining <= 0) return onBoundary(due);
+      id = window.setTimeout(schedule, Math.min(remaining + 25, 30_000));
+    };
+    schedule();
     return () => clearTimeout(id);
   }, [due, clock?.id]);
 
