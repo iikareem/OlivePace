@@ -21,9 +21,12 @@ export function linkTasks(
   key: "habits" | "goals",
   id: string,
   chosen: FormDataEntryValue[],
+  original: Task[] = tasks,
 ) {
+  const initial = new Set(original.filter((task) => task[key]?.includes(id)).map((task) => task.id));
+  const selection = new Set(chosen);
   return tasks.map((task) => {
-    if (task.archived) return task;
+    if (task.archived || selection.has(task.id) === initial.has(task.id)) return task;
     const links = (task[key] ?? []).filter((link) => link !== id);
     if (chosen.includes(task.id)) links.push(id);
     return { ...task, [key]: links };

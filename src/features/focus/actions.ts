@@ -99,8 +99,11 @@ export function autoAdvance(data: Data, now: number) {
   const due = clock.since + clock.target - totalTime(clock.intervals);
   if (now - due > 2000) return null;
   const settings = clock.settings ?? data.profile;
-  if (clock.phase === "break") {
-    return settings.autoFocus ? startFocus({ ...data, clock: null }, data.selected, now) : null;
-  }
-  return settings.autoBreak ? finishFocus(data, now, true) : null;
+  const rest = clock.phase === "break";
+  if (rest ? !settings.autoFocus : !settings.autoBreak) return null;
+  const change = rest
+    ? startFocus({ ...data, clock: null }, data.selected, now)
+    : finishFocus(data, now, true);
+  if (!change.clock) return null;
+  return { ...change, clock: { ...change.clock, previousId: clock.id } };
 }

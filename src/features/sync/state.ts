@@ -1,3 +1,6 @@
+import { equivalent } from "../workspace/changes";
+import { restorableItems } from "../data/backup";
+import { dataSchema } from "../data/schema";
 import type { Data } from "../workspace/model";
 
 export type Remote = { owner: string; revision: number; record: Data | null; serverMs: number };
@@ -15,6 +18,7 @@ export type Stored = {
   queue: Pending[];
   alerts?: boolean;
   device?: string;
+  rejected?: boolean;
 };
 
 export function materialize(cache: Stored): Data {
@@ -43,6 +47,32 @@ export function enqueue(
   return { ...cache, alerts, queue: [...cache.queue, operation] };
 }
 
+function compatible(before: Data, after: Data) {
+  if (!dataSchema.safeParse(after).success) return false;
+  return (
+    !after.inventory.some((id) => !before.inventory.includes(id)) ||
+    restorableItems(after, before.inventory).length === after.inventory.length
+  );
+}
+
+export function stageChange(
+  cache: Stored,
+  patch: Partial<Data>,
+  replace = false,
+  onlineStart = false,
+): Stored | null {
+  const previous = materialize(cache);
+  const next = replace ? (patch as Data) : { ...previous, ...patch };
+  if (!compatible(cache.rejected ? cache.base : previous, next)) return null;
+  if (cache.rejected) {
+    // A rejected operation never committed. Supersede it with the corrected
+    // snapshot in one durable write, retaining the original base revision.
+    const fixed = enqueue({ ...cache, queue: [], rejected: false }, next, true);
+    return { ...fixed, alerts: replace ? false : (patch.notifications ?? cache.alerts) };
+  }
+  return enqueue(cache, patch, replace, onlineStart);
+}
+
 // IndexedDB is shared by every tab on this device. A stale view must never
 // replace another tab's unsent queue, even when neither tab can reach the server.
 export function canStore(saved: Stored | undefined, previous: Stored | undefined, next: Stored) {
@@ -58,15 +88,6 @@ export function acknowledge(cache: Stored, id: string, revision: number): Stored
   if (head?.id !== id || revision !== cache.revision + 1) throw new Error("Invalid acknowledgement");
   const base = materialize({ ...cache, queue: [head] });
   return { ...cache, revision, base, queue: cache.queue.slice(1) };
-}
-
-function equivalent(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((key) =>
-    equivalent((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
-  );
 }
 
 // Concurrent edits to unrelated fields can safely commute. A timer, its
@@ -86,6 +107,43 @@ export function reconcile(cache: Stored, remote: Remote): Stored | null {
   ) {
     return { ...cache, base: remote.record, revision: remote.revision, queue: [] };
   }
+  // Both devices may open at midnight. The ID of a generated task is local
+  // until accepted. Retain the accepted row, including subsequent check-ins.
+  const additions = first?.patch.tasks;
+  if (
+    cache.queue.length === 1 &&
+    first &&
+    !first.replace &&
+    Object.keys(first.patch).length === 1 &&
+    additions &&
+    additions.length > cache.base.tasks.length &&
+    cache.base.tasks.every((task, i) => equivalent(task, additions[i]))
+  ) {
+    const keys = new Set(remote.record.tasks.map((t) => t.template + "/" + t.occurrence));
+    const generated = additions.slice(cache.base.tasks.length);
+    if (
+      generated.every(
+        (t) => t.template && t.occurrence && !t.done && keys.has(t.template + "/" + t.occurrence),
+      )
+    ) {
+      return { ...cache, base: remote.record, revision: remote.revision, queue: [] };
+    }
+  }
+  // An automatic transition is identified by its predecessor, not the random
+  // ID or exact wall-clock time assigned by each visible device.
+  const incoming = remote.record.clock;
+  const candidate = first?.patch.clock;
+  if (
+    cache.queue.length === 1 &&
+    !first?.replace &&
+    candidate?.previousId &&
+    candidate.previousId === cache.base.clock?.id &&
+    incoming?.previousId === candidate.previousId &&
+    candidate.phase === incoming.phase &&
+    incoming.phase !== cache.base.clock.phase
+  ) {
+    return { ...cache, base: remote.record, revision: remote.revision, queue: [] };
+  }
   const changed = new Set<keyof Data>();
   for (const item of cache.queue) {
     if (item.replace) return null;
@@ -98,7 +156,28 @@ export function reconcile(cache: Stored, remote: Remote): Stored | null {
   for (const field of changed) {
     if (!equivalent(cache.base[field], remote.record[field])) return null;
   }
+  let previous = remote.record;
+  for (const op of cache.queue) {
+    const next = { ...previous, ...op.patch };
+    if (!compatible(previous, next)) return null;
+    previous = next;
+  }
   return { ...cache, base: remote.record, revision: remote.revision };
+}
+
+export function resolveConflict(cache: Stored, remote: Remote, version: "server" | "local") {
+  if (!remote.record || remote.owner !== cache.owner) return null;
+  const accepted: Stored = {
+    owner: cache.owner,
+    base: remote.record,
+    revision: remote.revision,
+    queue: [],
+    device: cache.device,
+    alerts: cache.alerts,
+  };
+  if (version === "server") return accepted;
+  const local = stageChange(accepted, materialize(cache), true);
+  return local ? { ...local, alerts: cache.alerts } : null;
 }
 
 export function onlyFirst(cache: Stored) {

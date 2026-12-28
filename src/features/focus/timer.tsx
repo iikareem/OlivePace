@@ -16,7 +16,8 @@ export function Timer({ screen, large = false }: { screen: Screen; large?: boole
   const [preferences, showPreferences] = useState(false);
   const mode = clock?.mode ?? profile.mode;
   const rest = clock?.phase === "break";
-  const [edit, setEdit] = useState(false);
+  const [edit, setEdit] = useState<{ id: string; target: number } | null>(null);
+  const stale = !!edit && (clock?.id !== edit.id || clock?.target !== edit.target);
   const state = clock ? readClock(clock, now) : null;
   const countdown = (mode === "pomodoro" && !clock?.overtime) || rest;
   const target = clock?.target ?? profile.duration * minute;
@@ -48,7 +49,7 @@ export function Timer({ screen, large = false }: { screen: Screen; large?: boole
     : state?.running
       ? t("Pause", "وقّف مؤقتًا")
       : t("Resume", "كمّل");
-  const close = () => setEdit(false);
+  const close = () => setEdit(null);
   return (
     <div
       style={{ "--timer-color": profile.accent || "var(--color-primary)" } as CSSProperties}
@@ -79,7 +80,9 @@ export function Timer({ screen, large = false }: { screen: Screen; large?: boole
         <button
           className="icon-button"
           aria-label={t("Timer settings", "إعدادات المؤقت")}
-          onClick={() => (clock?.target ? setEdit(true) : showPreferences(true))}
+          onClick={() =>
+            clock?.target ? setEdit({ id: clock.id, target: clock.target }) : showPreferences(true)
+          }
         >
           <SlidersHorizontal size={19} />
         </button>
@@ -224,6 +227,7 @@ export function Timer({ screen, large = false }: { screen: Screen; large?: boole
             onSubmit={(e) => {
               e.preventDefault();
               const values = new FormData(e.currentTarget);
+              if (stale) return;
               if (clock?.target)
                 update({ clock: changeTarget(clock, Number(values.get("current")), currentTime()) });
               close();
@@ -242,7 +246,14 @@ export function Timer({ screen, large = false }: { screen: Screen; large?: boole
                 />
               </label>
             )}
-            <button className="op-primary">{t("Save", "احفظ")}</button>
+            {stale && (
+              <p role="alert">
+                {t("The timer changed. Reopen its settings.", "المؤقت اتغيّر. افتح إعداداته تاني.")}
+              </p>
+            )}
+            <button className="op-primary" disabled={stale}>
+              {t("Save", "احفظ")}
+            </button>
           </form>
         </Dialog>
       )}

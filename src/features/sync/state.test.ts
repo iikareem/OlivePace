@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
+import { recurring } from "../planning/planning";
 import { emptyData, newTask } from "../workspace/model";
-import { startFocus } from "../focus/actions";
+import { autoAdvance, startFocus } from "../focus/actions";
 import {
   acknowledge,
   enqueue,
@@ -8,6 +9,7 @@ import {
   reconcile,
   onlyFirst,
   canStore,
+  stageChange,
   commitPayload,
   type Stored,
 } from "./state";
@@ -76,4 +78,80 @@ it("sends only affected fields after initial sync and retains cleared names", ()
   const payload = JSON.parse(JSON.stringify(commitPayload(changed, onlyFirst(changed))));
   expect(payload.p_fields).toEqual(["oneOff", "daily"]);
   expect(payload.p_record).toEqual({ daily: 60 });
+});
+
+it("keeps invalid changes out of the queue and replaces a rejected draft on correction", () => {
+  const original = fresh();
+  expect(stageChange(original, { blocks: [{ id: "b", title: "Early", from: -1, to: 8000 }] })).toBeNull();
+  expect(original.queue).toHaveLength(0);
+  const rejected = { ...enqueue(original, { daily: 50 }), rejected: true };
+  const fixed = stageChange(rejected, { theme: "dark" })!;
+  expect(fixed.queue).toHaveLength(1);
+  expect(fixed.queue[0]!.id).not.toBe(rejected.queue[0]!.id);
+  expect(materialize(fixed)).toMatchObject({ daily: 50, theme: "dark" });
+  expect(materialize(stageChange(rejected, emptyData(), true)!)).toEqual(emptyData());
+});
+
+it("checks each rebased operation for broken links before storing the draft", () => {
+  const d = fresh();
+  const task = newTask("Plan", "2026-01-01");
+  d.base.tasks = [task];
+  const active = enqueue(d, startFocus(d.base, task.id, 1000));
+  const pending = enqueue(active, { clock: null, selected: null });
+  const remote = { owner: d.owner, revision: 1, record: emptyData(), serverMs: 3000 };
+  expect(reconcile(pending, remote)).toBeNull();
+  expect(materialize(pending).tasks).toHaveLength(1);
+});
+
+it("does not silently rebase spending onto corrected history", () => {
+  const d = fresh();
+  d.base.history = [
+    {
+      id: "s",
+      mode: "manual",
+      day: "2026-01-01",
+      finished: 30000000,
+      intervals: [{ taskId: null, from: 0, to: 30000000 }],
+    },
+  ];
+  const local = stageChange(d, { inventory: ["clay"], pot: "clay" })!;
+  expect(reconcile(local, { owner: d.owner, revision: 1, record: emptyData(), serverMs: 0 })).toBeNull();
+});
+
+it("follows the first automatic transition by its predecessor, including from a break", () => {
+  let d = fresh();
+  d.base.profile = { ...d.base.profile, autoBreak: true, autoFocus: true };
+  Object.assign(d.base, startFocus(d.base, null, 1000));
+  for (const now of [1501000, 1801000]) {
+    const client = enqueue(d, autoAdvance(d.base, now + 10)!);
+    const server = { ...d.base, ...autoAdvance(d.base, now) };
+    const result = reconcile(client, {
+      owner: d.owner,
+      revision: d.revision + 1,
+      record: server,
+      serverMs: now,
+    });
+    expect(result?.queue).toHaveLength(0);
+    expect(materialize(result!).clock!.id).toEqual(server.clock!.id);
+    d = result!;
+  }
+  expect(materialize(d).history).toHaveLength(1);
+});
+it("adopts a matching scheduled occurrence and its completion from the first device", () => {
+  const state = fresh();
+  const task = { ...newTask("Repeat", "2026-05-01"), repeat: "daily" as const };
+  state.base.tasks = [task];
+  const phone = stageChange(state, { tasks: recurring(state.base.tasks, "2026-05-02") })!;
+  const desktop = recurring(state.base.tasks, "2026-05-02");
+  desktop[1] = { ...desktop[1]!, done: true, completed: "2026-05-02" };
+  const winner = reconcile(phone, {
+    owner: state.owner,
+    revision: 1,
+    record: { ...state.base, tasks: desktop },
+    serverMs: 1,
+  })!;
+  expect(winner.queue).toHaveLength(0);
+  expect(materialize(winner).tasks).toEqual(desktop);
+  const next = stageChange(winner, { daily: 65 })!;
+  expect(acknowledge(next, next.queue[0]!.id, 2).base.daily).toBe(65);
 });

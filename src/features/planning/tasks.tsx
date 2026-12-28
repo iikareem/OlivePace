@@ -1,3 +1,4 @@
+import { useDraft } from "../workspace/use-draft";
 import { currentTime } from "../sync/clock-source";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Check, Flag, ListPlus, Play, Plus, Trash2 } from "lucide-react";
@@ -9,7 +10,7 @@ import { recurring, reorder } from "./planning";
 
 export function TaskEditor({ screen, task, close }: { screen: Screen; task: Task; close: () => void }) {
   const { data, t, update, locale, now } = screen;
-  const existing = data.tasks.some((item) => item.id === task.id);
+  const { existing, merge, canRemove, conflict } = useDraft(task, data.tasks, t);
   const parents = data.tasks.some((item) => item.parent === task.id)
     ? []
     : data.tasks.filter((item) => !item.parent && item.id !== task.id && !item.archived);
@@ -20,6 +21,7 @@ export function TaskEditor({ screen, task, close }: { screen: Screen; task: Task
   );
   const archive = () => {
     if (!confirm) return setConfirm(true);
+    if (!canRemove()) return;
     const tasks = data.tasks.map((item) =>
       item.id === task.id
         ? { ...item, archived: true, queued: false }
@@ -47,11 +49,11 @@ export function TaskEditor({ screen, task, close }: { screen: Screen; task: Task
           const read = (key: string) => String(form.get(key) ?? "").trim();
           const title = read("title");
           if (!title) return;
-          const changed: Task = {
+          const changed = merge({
             ...task,
             ...(title !== nameOf(task, locale) ? { title, ar: undefined } : {}),
             date: read("date"),
-            dueTime: read("time"),
+            dueTime: read("time") || undefined,
             minutes: Number(read("minutes")),
             priority: Number(read("priority")),
             category: read("category"),
@@ -60,7 +62,8 @@ export function TaskEditor({ screen, task, close }: { screen: Screen; task: Task
             queued: form.has("queue"),
             habits: form.getAll("habit").map(String),
             goals: form.getAll("goal").map(String),
-          };
+          });
+          if (!changed) return;
           const tasks = existing
             ? data.tasks.map((item) => (item.id === task.id ? changed : item))
             : [changed, ...data.tasks];
@@ -171,6 +174,7 @@ export function TaskEditor({ screen, task, close }: { screen: Screen; task: Task
             {t("Focused so far", "وقت التركيز")} · {actual} {t("min", "د")}
           </p>
         )}
+        {conflict}
         <div className="op-actions justify-between">
           <button className="op-primary">{t("Save task", "احفظ المهمة")}</button>
           {existing && (

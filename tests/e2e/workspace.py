@@ -52,6 +52,37 @@ class Workspace:
             "return document.documentElement.scrollWidth <= window.innerWidth + 1"
         ), f"Horizontal overflow on {screen}"
 
+    def simultaneous_edits(self):
+        original = self.d.current_window_handle
+        selector = ".task-line button.item-link"
+        self.css(selector).click()
+        self.css("dialog input[name=title]").send_keys(" draft")
+        self.d.switch_to.new_window("tab")
+        second = self.d.current_window_handle
+        self.d.get(self.url)
+        self.css(".task-line button.check-box").click()
+        self.d.switch_to.window(original)
+        self.wait.until(lambda _: self.state("data.tasks[0].done"))
+        self.click("Save task")
+        assert self.state("data.tasks[0].done && data.tasks[0].title.endsWith(' draft')")
+        self.css(selector).click()
+        self.css("dialog input[name=title]").send_keys(" here")
+        self.d.switch_to.window(second)
+        self.wait.until(lambda _: self.css(selector).text.find(" draft") >= 0)
+        self.css(selector).click()
+        self.css("dialog input[name=title]").send_keys(" elsewhere")
+        self.click("Save task")
+        self.d.switch_to.window(original)
+        self.wait.until(lambda _: self.state("data.tasks[0].title.endsWith(' elsewhere')"))
+        self.click("Save task")
+        self.css("dialog [role=alert]")
+        assert self.state("data.tasks[0].title.endsWith(' elsewhere')")
+        self.css("dialog input[name=title]").send_keys(Keys.ESCAPE)
+        self.d.switch_to.window(second)
+        self.d.close()
+        self.d.switch_to.window(original)
+        print("PASS  Two-tab completion, rename and conflicting draft recovery")
+
     def focus_tools(self):
         self.go("focus")
         self.click("Log time")
@@ -217,7 +248,7 @@ class Workspace:
 
 def test(driver, port):
     screen = Workspace(driver, port)
-    for name in sys.argv[1:] or ("focus_tools", "portfolio", "planning", "preferences", "backup"):
+    for name in sys.argv[1:] or ("simultaneous_edits", "focus_tools", "portfolio", "planning", "preferences", "backup"):
         getattr(screen, name)()
 
 

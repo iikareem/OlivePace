@@ -1,3 +1,4 @@
+import { equivalent } from "../workspace/changes";
 import { currentTime } from "../sync/clock-source";
 import { useState } from "react";
 import { CalendarPlus, ChevronLeft, ChevronRight, Play, Plus, Trash2 } from "lucide-react";
@@ -73,6 +74,12 @@ function Agenda({ screen }: { screen: Screen }) {
   const [day, setDay] = useState(localDay(now));
   const [edit, setEdit] = useState<Block | null>(null);
   const [error, setError] = useState(false);
+  const stale =
+    !!edit?.title &&
+    !equivalent(
+      edit,
+      data.blocks.find((i) => i.id === edit.id),
+    );
   const close = () => {
     setEdit(null);
     setError(false);
@@ -172,13 +179,14 @@ function Agenda({ screen }: { screen: Screen }) {
             className="op-form"
             onSubmit={(e) => {
               e.preventDefault();
+              if (stale) return;
               const form = new FormData(e.currentTarget);
               const from = +new Date(String(form.get("from")));
               const to = +new Date(String(form.get("to")));
               const taskId = String(form.get("task"));
               const task = data.tasks.find((task) => task.id === taskId);
               const title = String(form.get("title")).trim() || (task ? nameOf(task, locale) : "");
-              if (!(to > from) || !title) return setError(true);
+              if (from < 0 || !(to > from) || !title) return setError(true);
               update({
                 blocks: [
                   ...data.blocks.filter((i) => i.id !== edit.id),
@@ -212,7 +220,7 @@ function Agenda({ screen }: { screen: Screen }) {
                 type="datetime-local"
                 required
                 name="from"
-                min="1970-01-01T00:00"
+                min={dateInput(0)}
                 max="9998-12-31T23:59"
                 defaultValue={dateInput(edit.from)}
               />
@@ -223,11 +231,19 @@ function Agenda({ screen }: { screen: Screen }) {
                 type="datetime-local"
                 required
                 name="to"
-                min="1970-01-01T00:00"
+                min={dateInput(0)}
                 max="9998-12-31T23:59"
                 defaultValue={dateInput(edit.to)}
               />
             </label>
+            {stale && (
+              <p role="alert">
+                {t(
+                  "This block changed on another device. Reopen it to review.",
+                  "الفترة اتغيّرت على جهاز تاني. افتحها تاني للمراجعة.",
+                )}
+              </p>
+            )}
             {error && (
               <p role="alert">
                 {t(
@@ -237,11 +253,14 @@ function Agenda({ screen }: { screen: Screen }) {
               </p>
             )}
             <div className="op-actions">
-              <button className="op-primary">{t("Save block", "احفظ الفترة")}</button>
+              <button className="op-primary" disabled={stale}>
+                {t("Save block", "احفظ الفترة")}
+              </button>
               {data.blocks.some((i) => i.id === edit.id) && (
                 <button
                   type="button"
                   className="text-action danger"
+                  disabled={stale}
                   onClick={() => {
                     update({ blocks: data.blocks.filter((i) => i.id !== edit.id) });
                     close();

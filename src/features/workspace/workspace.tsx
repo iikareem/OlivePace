@@ -54,6 +54,7 @@ type WorkspaceProps = {
   data: Data;
   preferences: Preferences;
   preview?: boolean;
+  autoUpdates?: boolean;
   onChange: (patch: Partial<Data>, replace?: boolean) => void;
   status?: ReactNode;
   accountActions?: ReactNode;
@@ -62,6 +63,7 @@ type WorkspaceProps = {
 export function Workspace({
   preferences,
   preview = false,
+  autoUpdates = true,
   data,
   onChange,
   status,
@@ -89,6 +91,7 @@ export function Workspace({
   }, [locale, theme]);
 
   useEffect(() => {
+    if (!autoUpdates) return;
     const tasks = recurring(data.tasks, day);
     const patch: Partial<Data> = {};
     if (tasks !== data.tasks) patch.tasks = tasks;
@@ -97,7 +100,18 @@ export function Workspace({
     if (!data.theme) patch.theme = theme;
     if (!data.language) patch.language = locale;
     if (Object.keys(patch).length) onChange(patch);
-  }, [data.tasks, day, data.zone, data.weekLocale, data.theme, data.language, locale, theme, onChange]);
+  }, [
+    autoUpdates,
+    data.tasks,
+    day,
+    data.zone,
+    data.weekLocale,
+    data.theme,
+    data.language,
+    locale,
+    theme,
+    onChange,
+  ]);
 
   useEffect(() => {
     const tick = () => setNow(currentTime());

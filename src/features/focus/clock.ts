@@ -11,6 +11,7 @@ export type Clock = {
   taskId: string | null;
   intervals: Interval[];
   overtime?: boolean;
+  previousId?: string;
   settings?: Profile;
   activity?: string;
   category?: string;

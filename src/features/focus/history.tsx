@@ -1,3 +1,4 @@
+import { useDraft } from "../workspace/use-draft";
 import { currentTime } from "../sync/clock-source";
 import { useState } from "react";
 import { Plus } from "lucide-react";
@@ -18,7 +19,7 @@ function EntryForm({ screen, entry, close }: { screen: Screen; entry: Entry; clo
   const [rows, setRows] = useState(entry.intervals);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
-  const existing = data.history.some((item) => item.id === entry.id);
+  const { existing, merge, conflict, canRemove } = useDraft(entry, data.history, t);
   const others = data.history.filter((item) => item.id !== entry.id);
   const apply = (index: number, change: Partial<Interval>) =>
     setRows(rows.map((r, i) => (i === index ? { ...r, ...change } : r)));
@@ -40,6 +41,7 @@ function EntryForm({ screen, entry, close }: { screen: Screen; entry: Entry; clo
           if (
             intervals.some(
               (r, i) =>
+                r.from < 0 ||
                 !(r.to > r.from) ||
                 r.to > currentTime() ||
                 (i > 0 && overlaps(intervals[i - 1]!, r)) ||
@@ -59,7 +61,7 @@ function EntryForm({ screen, entry, close }: { screen: Screen; entry: Entry; clo
           const sameTasks =
             intervals.every((i) => originalTasks.has(i.taskId)) &&
             entry.intervals.every((i) => intervals.some((r) => r.taskId === i.taskId));
-          const changed = {
+          const changed = merge({
             ...entry,
             intervals,
             finished,
@@ -68,7 +70,8 @@ function EntryForm({ screen, entry, close }: { screen: Screen; entry: Entry; clo
             activity: String(form.get("activity")).trim(),
             rating: Number(form.get("rating")) || undefined,
             habitIds: existing && sameTasks ? entry.habitIds : habitSources(data.tasks, intervals),
-          };
+          });
+          if (!changed) return;
           update({ history: [...others, changed].sort((a, b) => b.finished - a.finished) });
           close();
         }}
@@ -99,7 +102,7 @@ function EntryForm({ screen, entry, close }: { screen: Screen; entry: Entry; clo
                 {key === "from" ? t("From", "من") : t("To", "لحد")}
                 <input
                   type="datetime-local"
-                  min="1970-01-01T00:00"
+                  min={localValue(0)}
                   name={key + index}
                   max={localValue(now)}
                   step="1"
@@ -157,6 +160,7 @@ function EntryForm({ screen, entry, close }: { screen: Screen; entry: Entry; clo
             ))}
           </select>
         </label>
+        {conflict}
         {error && <p role="alert">{error}</p>}
         <div className="op-actions">
           <button className="op-primary">{t("Save", "احفظ")}</button>
@@ -166,6 +170,7 @@ function EntryForm({ screen, entry, close }: { screen: Screen; entry: Entry; clo
               className="text-action danger"
               onClick={() => {
                 if (confirm) {
+                  if (!canRemove()) return;
                   update({ history: others });
                   close();
                 } else setConfirm(true);

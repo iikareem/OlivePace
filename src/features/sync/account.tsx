@@ -8,7 +8,7 @@ import { Workspace } from "../workspace/workspace";
 import { download, encodeBackup } from "../data/backup";
 import { nameOf, type Data, type Translate } from "../workspace/model";
 import { AccountSync, type View } from "./controller";
-import { cachedAccount, forgetAccount } from "./cache";
+import { cachedAccount, forgetAccount, loadCache } from "./cache";
 import { Dialog } from "@/components/ui/dialog";
 
 function Summary({ data, t }: { data: Data; t: Translate }) {
@@ -32,6 +32,7 @@ function Summary({ data, t }: { data: Data; t: Translate }) {
 export function Account({ owner, preferences }: { owner?: string; preferences: Preferences }) {
   const [view, setView] = useState<View>({ status: "loading", pending: false });
   const [confirm, setConfirm] = useState<"signout" | "delete" | null>(null);
+  const [sharedDraft, setSharedDraft] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState(false);
   const [clearFailure, setClearFailure] = useState(false);
@@ -89,6 +90,14 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
     ),
     expired: t("Sign in again to reconnect.", "سجّل دخولك تاني عشان نرجع الاتصال."),
     error: t("Couldn’t sync.", "المزامنة ما تمّتش."),
+    invalid: t(
+      "This change is invalid. Your previous version was kept.",
+      "التعديل ده فيه مشكلة. احتفظنا بالنسخة اللي فاتت.",
+    ),
+    rejected: t(
+      "The server rejected this draft. Download it or correct it before syncing again.",
+      "السيرفر ماقبلش التغييرات. نزّل نسخة أو عدّلها قبل ما تزامن تاني.",
+    ),
     conflict: t("Another device changed your workspace.", "جهاز تاني عدّل بياناتك."),
   };
   const retry = () => (sync.current ? void sync.current.retry() : location.reload());
@@ -100,12 +109,20 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
       {view.status === "expired" ? (
         <a href="/sign-in">{t("Sign in", "سجّل دخولك")}</a>
       ) : (
-        ["error", "storage", "offline"].includes(view.status) && (
+        ["error", "storage", "offline", "rejected"].includes(view.status) && (
           <button className="text-action" onClick={retry}>
             <RefreshCw size={16} />
             {t("Retry", "جرّب تاني")}
           </button>
         )
+      )}
+      {view.status === "rejected" && view.data && (
+        <button
+          className="text-action"
+          onClick={() => download("olivepace-draft.json", encodeBackup(view.data!))}
+        >
+          {t("Download draft", "نزّل نسخة")}
+        </button>
       )}
     </div>
   );
@@ -126,6 +143,14 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
     setBusy(true);
     setFailure(false);
     try {
+      const pending = await loadCache(uid.current)
+        .then((cache) => !!cache?.queue.length)
+        .catch(() => true);
+      if (pending && ((!sharedDraft && !view.pending) || confirm === "delete")) {
+        setSharedDraft(true);
+        setBusy(false);
+        return;
+      }
       const client = browserClient();
       if (confirm === "delete") {
         const { data, error } = await client.rpc("olive_delete_account", {
@@ -172,6 +197,7 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
       <Workspace
         preferences={preferences}
         data={local}
+        autoUpdates={["synced", "offline", "storage", "error"].includes(view.status)}
         status={status}
         accountActions={actions}
         onChange={(patch, replace) => sync.current?.update(patch, replace)}
@@ -183,6 +209,7 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
           close={() => {
             if (!busy) {
               setConfirm(null);
+              setSharedDraft(false);
               setFailure(false);
             }
           }}
@@ -205,12 +232,23 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
               </label>
             ) : (
               <p>
-                {view.pending
+                {view.pending || sharedDraft
                   ? t(
-                      "Your unsent changes will be lost on this device. Sign out anyway?",
-                      "التغييرات اللي لسه ماتبعتتش هتضيع. تخرج برضه؟",
+                      "Unsent edits across all tabs on this device will be lost. Sign out anyway?",
+                      "أي تعديلات من كل التبويبات على الجهاز ده لسه ماتبعتتش هتضيع. تخرج برضه؟",
                     )
-                  : t("Clear account data on this device and sign out?", "تمسح بيانات الجهاز ده وتخرج؟")}
+                  : t(
+                      "Sign out and clear account data, including unsent edits in other tabs?",
+                      "تخرج وتمسح بيانات الجهاز ده بما فيها أي تعديلات لسه ماتبعتتش من تبويبات تانية؟",
+                    )}
+              </p>
+            )}
+            {sharedDraft && confirm === "delete" && (
+              <p role="alert">
+                {t(
+                  "Sync pending changes in all open tabs before deletion.",
+                  "زامن التغييرات في كل التبويبات المفتوحة قبل مسح الحساب.",
+                )}
               </p>
             )}
             {failure && (

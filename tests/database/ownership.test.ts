@@ -5,6 +5,16 @@ import { purchase, rewardsFor } from "../../src/features/garden/rewards";
 import { finishFocus, startFocus } from "../../src/features/focus/actions";
 import { pauseClock, resumeClock, minute, readClock, totalTime } from "../../src/features/focus/clock";
 import { decodeBackup, encodeBackup } from "../../src/features/data/backup";
+import {
+  acknowledge,
+  commitPayload,
+  materialize,
+  onlyFirst,
+  reconcile,
+  resolveConflict,
+  stageChange,
+  type Stored,
+} from "../../src/features/sync/state";
 import { emptyData, newTask } from "../../src/features/workspace/model";
 
 const db = new PGlite();
@@ -309,3 +319,41 @@ it("rehearses rollback of an interrupted upgrade without touching auth identitie
     await sandbox.close();
   }
 }, 30000);
+
+it("preserves offline work, resolves conflicting edits, and accepts later mutations", async () => {
+  const owner = await newOwner();
+  const base = emptyData();
+  const task = newTask("Introduction", "2026-06-02");
+  base.tasks = [task];
+  await save(owner, 0, crypto.randomUUID(), base);
+  let phone: Stored = { owner, revision: 1, base, queue: [] };
+  const post = async (cache: Stored) => {
+    const p = commitPayload(cache, onlyFirst(cache));
+    const result = await db.query<{ receipt: { status: string; revision: number } }>(
+      "select olive_commit($1,$2,$3,$4,$5::text[]) receipt",
+      [p.p_owner, p.p_revision, p.p_operation, JSON.stringify(p.p_record), p.p_fields],
+    );
+    return result.rows[0]!.receipt;
+  };
+  phone = stageChange(phone, { tasks: [{ ...task, title: "Local edit" }] })!;
+  await save(owner, 1, crypto.randomUUID(), { ...base, daily: 75 });
+  expect((await post(phone)).status).toBe("conflict");
+  phone = reconcile(phone, { ...(await read()), serverMs: 0 })!;
+  const id = phone.queue[0]!.id;
+  expect((await post(phone)).status).toBe("ok");
+  const replay = await post(phone);
+  expect(replay).toEqual({ status: "replay", revision: 3 });
+  phone = acknowledge(phone, id, replay.revision);
+  expect((await read()).record).toEqual({ ...phone.base, daily: 75 });
+  phone = stageChange(phone, { tasks: [{ ...task, title: "Draft" }] })!;
+  const other = { ...phone.base, tasks: [{ ...task, title: "New title" }] };
+  await save(owner, 3, crypto.randomUUID(), other);
+  expect((await post(phone)).status).toBe("conflict");
+  const remote = { ...(await read()), serverMs: 0 };
+  expect(reconcile(phone, remote)).toBeNull();
+  expect(materialize(resolveConflict(phone, remote, "local")!).tasks[0]!.title).toBe("Draft");
+  phone = resolveConflict(phone, remote, "server")!;
+  phone = stageChange(phone, { home: "focus" })!;
+  expect(await post(phone)).toEqual({ status: "ok", revision: 5 });
+  expect((await read()).record).toEqual({ ...other, home: "focus" });
+});

@@ -1,3 +1,4 @@
+import { useFormVersion } from "../workspace/use-draft";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { History } from "../focus/history";
@@ -36,7 +37,9 @@ export function Reports({ screen }: { screen: Screen }) {
   const most = Math.max(...Array.from(metrics.days.values(), (i) => i.ms), minute);
   const maxHour = Math.max(...Array.from(metrics.hours.values(), (i) => i.ms), minute);
   const [recorded, mark] = useState(false);
+  const draft = useFormVersion([key, data.reviews[key], data.reviews[key + "-next"]], t);
   const show = (date: string) => {
+    draft.reset();
     setDay(date);
     setDrill(null);
     mark(false);
@@ -227,11 +230,15 @@ export function Reports({ screen }: { screen: Screen }) {
           <section className="op-panel">
             <h2>{month ? t("Monthly review", "مراجعة الشهر") : t("Weekly review", "مراجعة الأسبوع")}</h2>
             <form
-              key={key}
+              key={draft.key}
               className="op-form"
-              onChange={() => mark(false)}
+              onChange={() => {
+                draft.begin();
+                mark(false);
+              }}
               onSubmit={(e) => {
                 e.preventDefault();
+                if (draft.stale) return;
                 const f = new FormData(e.currentTarget);
                 if (!String(f.get("reflection")).trim()) return;
                 update({
@@ -241,6 +248,7 @@ export function Reports({ screen }: { screen: Screen }) {
                     [key + "-next"]: String(f.get("next")).trim(),
                   },
                 });
+                draft.reset();
                 mark(true);
               }}
             >
@@ -252,7 +260,10 @@ export function Reports({ screen }: { screen: Screen }) {
                 {t("Next step", "الخطوة الجاية")}
                 <input name="next" maxLength={240} defaultValue={data.reviews[key + "-next"]} />
               </label>
-              <button className="op-secondary">{t("Save review", "احفظ المراجعة")}</button>
+              {draft.conflict}
+              <button className="op-secondary" disabled={draft.stale}>
+                {t("Save review", "احفظ المراجعة")}
+              </button>
               {recorded && <p role="status">{t("Review added", "المراجعة اتضافت")}</p>}
             </form>
           </section>

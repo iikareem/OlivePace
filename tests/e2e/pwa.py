@@ -32,6 +32,8 @@ def production_checks(driver, port, server):
     print("PASS  Production route guards and install manifest")
 
     wait = WebDriverWait(driver, 15)
+    driver.set_network_conditions(offline=False, latency=150, download_throughput=750000,
+                                  upload_throughput=250000)
     driver.get(origin + "/offline")
     wait.until(lambda d: d.execute_script("return !!navigator.serviceWorker.controller"),
                "Offline shell did not take control")
@@ -61,7 +63,7 @@ def production_checks(driver, port, server):
         assert not driver.find_elements(By.CSS_SELECTOR, ".timer-panel"), "Unexpected account data"
     finally:
         driver.delete_network_conditions()
-    print("PASS  Public asset cache and signed-out offline restart")
+    print("PASS  Throttled startup, public asset cache and signed-out offline restart")
 
 
 def check(driver, _):

@@ -55,6 +55,7 @@ export function decodeBackup(raw: string): Data {
   }
   if (data.clock) {
     data.clock.since = null;
+    if (data.clock.previousId) data.clock.previousId = mapId(data.clock.previousId);
     if (data.clock.taskId) data.clock.taskId = mapId(data.clock.taskId);
   }
   if (data.selected) data.selected = mapId(data.selected);

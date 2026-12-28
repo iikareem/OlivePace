@@ -1,3 +1,4 @@
+import { useDraft } from "../workspace/use-draft";
 import { useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Target, Trash2 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
@@ -33,7 +34,8 @@ function Links({ screen, id, kind }: { screen: Screen; id: string; kind: "habits
 function HabitForm({ screen, item, close }: { screen: Screen; item: Habit; close: () => void }) {
   const { data, update, locale, t } = screen;
   const [error, setError] = useState(false);
-  const existing = data.habits.some((i) => i.id === item.id);
+  const { existing, merge, canRemove, conflict } = useDraft(item, data.habits, t);
+  const [openedTasks] = useState(data.tasks);
   return (
     <Dialog
       title={existing ? t("Edit habit", "عدّل العادة") : t("Add habit", "ضيف عادة")}
@@ -49,17 +51,18 @@ function HabitForm({ screen, item, close }: { screen: Screen; item: Habit; close
           const days = f.getAll("days").map(Number);
           const target = Number(f.get("target"));
           if (!title || !days.length || target > days.length) return setError(true);
-          const habit = {
+          const habit = merge({
             ...item,
             ...(title !== nameOf(item, locale) ? { title, ar: undefined } : {}),
             days,
             target,
-          };
+          });
+          if (!habit) return;
           update({
             habits: existing
               ? data.habits.map((h) => (h.id === item.id ? habit : h))
               : [...data.habits, habit],
-            tasks: linkTasks(data.tasks, "habits", item.id, f.getAll("links")),
+            tasks: linkTasks(data.tasks, "habits", item.id, f.getAll("links"), openedTasks),
           });
           close();
         }}
@@ -92,6 +95,7 @@ function HabitForm({ screen, item, close }: { screen: Screen; item: Habit; close
           </div>
         </fieldset>
         <Links screen={screen} id={item.id} kind="habits" />
+        {conflict}
         {error && (
           <p role="alert">
             {t(
@@ -107,8 +111,9 @@ function HabitForm({ screen, item, close }: { screen: Screen; item: Habit; close
               type="button"
               className="text-action danger"
               onClick={() => {
+                if (!canRemove()) return;
                 update({
-                  habits: data.habits.map((h) => (h.id === item.id ? { ...item, archived: true } : h)),
+                  habits: data.habits.map((h) => (h.id === item.id ? { ...h, archived: true } : h)),
                   tasks: data.tasks.map((task) => ({
                     ...task,
                     habits: task.habits?.filter((id) => id !== item.id),
@@ -270,7 +275,8 @@ export function Habits({ screen }: { screen: Screen }) {
 
 function GoalForm({ screen, item, close }: { screen: Screen; item: Goal; close: () => void }) {
   const { data, update, t, locale } = screen;
-  const existing = data.goals.some((i) => i.id === item.id);
+  const { existing, merge, conflict } = useDraft(item, data.goals, t);
+  const [openedTasks] = useState(data.tasks);
   const [milestones, setMilestones] = useState(item.milestones);
   return (
     <Dialog
@@ -285,15 +291,16 @@ function GoalForm({ screen, item, close }: { screen: Screen; item: Goal; close: 
           const f = new FormData(e.currentTarget);
           const title = String(f.get("title")).trim();
           if (!title) return;
-          const next = {
+          const next = merge({
             ...item,
             ...(title !== nameOf(item, locale) ? { title, ar: undefined } : {}),
             due: String(f.get("due")),
             milestones: milestones.filter((m) => m.title.trim()),
-          };
+          });
+          if (!next) return;
           update({
             goals: existing ? data.goals.map((g) => (g.id === item.id ? next : g)) : [...data.goals, next],
-            tasks: linkTasks(data.tasks, "goals", item.id, f.getAll("links")),
+            tasks: linkTasks(data.tasks, "goals", item.id, f.getAll("links"), openedTasks),
           });
           close();
         }}
@@ -340,6 +347,7 @@ function GoalForm({ screen, item, close }: { screen: Screen; item: Goal; close: 
           {t("Add milestone", "ضيف مرحلة")}
         </button>
         <Links screen={screen} id={item.id} kind="goals" />
+        {conflict}
         <button className="op-primary">{t("Save goal", "احفظ الهدف")}</button>
       </form>
     </Dialog>

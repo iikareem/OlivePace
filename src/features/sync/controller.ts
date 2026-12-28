@@ -1,21 +1,41 @@
+import { z } from "zod";
 import { browserClient } from "@/lib/supabase/browser";
 import { emptyData, type Data } from "../workspace/model";
 import { dataSchema } from "../data/schema";
 import {
   acknowledge,
   commitPayload,
-  enqueue,
+  stageChange,
   materialize,
   onlyFirst,
   reconcile,
+  resolveConflict,
   type Remote,
   type Stored,
 } from "./state";
 import { adjustClock } from "./clock-source";
 import { loadCache, rememberAccount, saveCache, unbindAccount } from "./cache";
 
+const revision = z.int().nonnegative();
+const snapshotSchema = z.object({
+  owner: z.uuid(),
+  revision,
+  record: dataSchema.nullable(),
+  serverMs: z.int().nonnegative(),
+});
+const receiptSchema = z.object({ status: z.enum(["ok", "replay", "conflict"]), revision });
+
 export type Status =
-  "loading" | "syncing" | "synced" | "offline" | "error" | "expired" | "conflict" | "storage";
+  | "loading"
+  | "syncing"
+  | "synced"
+  | "offline"
+  | "error"
+  | "expired"
+  | "conflict"
+  | "storage"
+  | "invalid"
+  | "rejected";
 export type View = { status: Status; data?: Data; pending: boolean; remote?: Remote };
 
 export class AccountSync {
@@ -44,6 +64,7 @@ export class AccountSync {
 
   private status(status: Status) {
     if (this.disposed) return;
+    if (this.cache?.rejected && status !== "invalid") status = "rejected";
     if (this.expired) status = "expired";
     this.render({
       status: this.storageFailed && !["expired", "conflict"].includes(status) ? "storage" : status,
@@ -167,10 +188,12 @@ export class AccountSync {
       p_alerts: this.cache?.alerts ?? null,
     });
     if (error) throw error;
-    const remote: Remote = data;
+    const remote: Remote = snapshotSchema.parse(data);
     if (remote.owner !== this.owner) throw new Error("Account mismatch");
     adjustClock(remote.serverMs, requested);
-    if (remote.record) remote.record = dataSchema.parse(remote.record);
+    const localRevision = this.cache?.revision ?? 0;
+    if (remote.revision < localRevision || (remote.revision > localRevision && !remote.record))
+      throw new Error("Inconsistent server version");
     return remote;
   }
 
@@ -195,7 +218,11 @@ export class AccountSync {
       patch.clock?.phase === "focus" &&
       !replace
     );
-    const record = enqueue(this.cache, patch, replace, immediateStart);
+    const record = stageChange(this.cache, patch, replace, immediateStart);
+    if (!record) {
+      this.status("invalid");
+      return;
+    }
     void this.store(record);
     this.status(navigator.onLine ? "syncing" : "offline");
     void this.sync();
@@ -203,25 +230,26 @@ export class AccountSync {
 
   resolve = (version: "server" | "local") => {
     if (!this.remote?.record || !this.cache) return;
-    const local = materialize(this.cache);
-    const cache = {
-      owner: this.owner,
-      base: this.remote.record,
-      revision: this.remote.revision,
-      queue: [],
-      alerts: this.cache.alerts,
-    };
-    this.remote = undefined;
-    void this.store(cache);
-    if (version === "local") this.update(local, true);
-    else {
-      this.status("syncing");
-      void this.sync();
+    const next = resolveConflict(this.cache, this.remote, version);
+    if (!next) {
+      this.status("conflict");
+      return;
     }
+    this.remote = undefined;
+    void this.store(next);
+    this.status(navigator.onLine ? "syncing" : "offline");
+    void this.sync();
   };
+
+  private async rejectDraft() {
+    if (!this.cache || this.disposed || this.expired) return;
+    await this.store({ ...this.cache, rejected: true });
+    this.status("rejected");
+  }
 
   retry = async () => {
     if (this.expired || this.disposed) return;
+    if (this.cache?.rejected) await this.store({ ...this.cache, rejected: false });
     if (this.storageFailed && this.cache) {
       await this.store(this.cache);
       if (this.verified)
@@ -236,6 +264,10 @@ export class AccountSync {
 
   sync = async () => {
     if (this.disposed || this.expired || this.remote) return;
+    if (this.cache?.rejected) {
+      this.status("rejected");
+      return;
+    }
     if (!navigator.onLine) {
       this.disconnect();
       return;
@@ -248,7 +280,7 @@ export class AccountSync {
     clearTimeout(this.retryTimer);
     try {
       if (!this.verified && !(await this.verify())) return;
-      if (this.disposed) return;
+      if (this.disposed || this.expired) return;
       // Replay the exact ID before reconciling. A lost response can mean the
       // operation already committed, including a completed session and rewards.
       for (;;) {
@@ -256,12 +288,24 @@ export class AccountSync {
           const current = this.cache;
           const op = current.queue[0]!;
           await this.saving;
-          if (this.disposed) return;
-          const payload = commitPayload(current, dataSchema.parse(onlyFirst(current)));
-          const { data, error } = await this.client.rpc("olive_commit", payload);
-          if (error) throw error;
-          if (this.disposed) return;
-          if (data.status === "conflict") {
+          if (this.disposed || this.expired) return;
+          const parsed = dataSchema.safeParse(onlyFirst(current));
+          if (!parsed.success) {
+            await this.rejectDraft();
+            return;
+          }
+          const payload = commitPayload(current, parsed.data);
+          const { data, error, status } = await this.client.rpc("olive_commit", payload);
+          if (error) {
+            if (status >= 400 && status < 500 && ![401, 403, 408, 425, 429].includes(status)) {
+              await this.rejectDraft();
+              return;
+            }
+            throw error;
+          }
+          if (this.disposed || this.expired) return;
+          const receipt = receiptSchema.parse(data);
+          if (receipt.status === "conflict") {
             const remote = await this.fetchRemote();
             if (remote.revision <= current.revision || !remote.record)
               throw new Error("Stale remote state");
@@ -269,18 +313,17 @@ export class AccountSync {
             if (this.remote) return;
             continue;
           }
-          if (!["ok", "replay"].includes(data.status)) throw new Error("Missing acknowledgement");
-          await this.store(acknowledge(this.cache, op.id, data.revision));
+          await this.store(acknowledge(this.cache, op.id, receipt.revision));
           this.tab?.postMessage("refresh");
         }
-        if (this.disposed) return;
+        if (this.disposed || this.expired) return;
         this.applyRemote(await this.fetchRemote());
         if (this.remote || !this.cache?.queue.length) break;
       }
       if (!this.remote) {
         await this.saving;
         this.retries = 0;
-        this.status("synced");
+        this.status(this.cache?.queue.length ? "syncing" : "synced");
       }
     } catch {
       this.verified = false;

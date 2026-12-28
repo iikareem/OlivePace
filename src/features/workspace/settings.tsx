@@ -1,3 +1,4 @@
+import { useFormVersion } from "./use-draft";
 import { type ReactNode, useState } from "react";
 import { ArrowDown, ArrowUp, Bell, Check, SlidersHorizontal } from "lucide-react";
 import { ProfileEditor } from "../focus/profile";
@@ -91,14 +92,20 @@ export function Preferences({ screen }: { screen: Screen }) {
   const [edit, setEdit] = useState(false);
   const [denied, setDenied] = useState(false);
   const [saved, setSaved] = useState(false);
+  const draft = useFormVersion([data.daily, data.home, data.rewards, data.shortcuts], t);
   return (
     <section className="op-panel">
       <h2>{t("Preferences", "التفضيلات")}</h2>
       <form
         className="op-form"
-        onChange={() => setSaved(false)}
+        key={draft.key}
+        onChange={() => {
+          draft.begin();
+          setSaved(false);
+        }}
         onSubmit={(e) => {
           e.preventDefault();
+          if (draft.stale) return;
           const form = new FormData(e.currentTarget);
           update({
             daily: Number(form.get("daily")),
@@ -106,6 +113,7 @@ export function Preferences({ screen }: { screen: Screen }) {
             rewards: form.get("rewards") as Data["rewards"],
             shortcuts: form.has("shortcuts"),
           });
+          draft.reset();
           setSaved(true);
         }}
       >
@@ -137,7 +145,10 @@ export function Preferences({ screen }: { screen: Screen }) {
           <bdi dir="ltr">Alt + F</bdi> {t("Focus", "التركيز")}
         </p>
         <div className="op-actions">
-          <button className="op-primary">{t("Save preferences", "احفظ التفضيلات")}</button>
+          {draft.conflict}
+          <button className="op-primary" disabled={draft.stale}>
+            {t("Save preferences", "احفظ التفضيلات")}
+          </button>
           {saved && (
             <span role="status" className="op-row subtle">
               <Check size={16} />

@@ -93,6 +93,7 @@ const clock = z
     taskId: id.nullable(),
     intervals: spans,
     overtime: bool.optional(),
+    previousId: id.optional(),
     settings: profile.optional(),
     activity: category.optional(),
     category: category.optional(),

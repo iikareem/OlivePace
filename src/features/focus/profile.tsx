@@ -1,3 +1,4 @@
+import { equivalent } from "../workspace/changes";
 import { changeTarget, minute } from "./clock";
 import { currentTime } from "../sync/clock-source";
 import { useState } from "react";
@@ -15,12 +16,20 @@ export function ProfileEditor({ screen, close }: { screen: Screen; close: () => 
     data.clock?.phase === "focus" && data.clock.target ? Math.ceil(data.clock.target / minute) : undefined;
   const [scope, scopeChange] = useState(data.clock || data.oneOff ? "session" : "profile");
   const current = scope === "session";
+  const [opened] = useState({ options, initial, clockId: data.clock?.id, target: data.clock?.target });
+  const stale =
+    !equivalent(opened.options, options) ||
+    (current &&
+      (!equivalent(initial, opened.initial) ||
+        opened.clockId !== data.clock?.id ||
+        opened.target !== data.clock?.target));
   return (
     <Dialog title={t("Focus preferences", "تفضيلات التركيز")} closeLabel={t("Close", "اقفل")} close={close}>
       <form
         className="op-form"
         onSubmit={(e) => {
           e.preventDefault();
+          if (stale) return;
           const fields = new FormData(e.currentTarget);
           const profile: Profile = {
             ...draft,
@@ -214,7 +223,17 @@ export function ProfileEditor({ screen, close }: { screen: Screen; close: () => 
             {t("Restart focus after breaks", "ابدأ التركيز بعد الراحة")}
           </label>
         </div>
-        <button className="op-primary">{t("Apply", "طبّق")}</button>
+        {stale && (
+          <p role="alert">
+            {t(
+              "The timer or profile changed. Reopen it to review.",
+              "المؤقت أو البروفايل اتغيّر. افتحه تاني للمراجعة.",
+            )}
+          </p>
+        )}
+        <button className="op-primary" disabled={stale}>
+          {t("Apply", "طبّق")}
+        </button>
       </form>
     </Dialog>
   );
