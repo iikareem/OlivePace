@@ -57,7 +57,13 @@ Resolve semantic palette tokens separately from color scheme. The SSR cookie, lo
 
 - [Tauri bundles client assets](https://v2.tauri.app/start/frontend/nextjs/). Next.js currently depends on request cookies, the session proxy, server guards, redirects and a server OAuth callback. A static export of this app would lose those boundaries. Preserve the Next web build, SSR and Serwist PWA. Bundle a small local client entry using the same React components, CSS, account controller and timer logic. No Node sidecar or second product is required.
 - Verify desktop identity with Supabase before opening online. Use system-browser OAuth, PKCE and a short-lived loopback callback per [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252). Keep web cookies on web. Never embed a service-role key or grant remote pages native access. Keep native commands scoped to packaged windows and validate inputs. Reuse owner-scoped IndexedDB and queued sync for offline reopening.
-- Build unsigned Windows NSIS and MSI on Windows with WebView2. Build Linux AppImage and Debian on Linux with WebKitGTK. Preserve macOS source compatibility and the PWA, without requiring Apple enrollment. Keep optional tray, startup and shortcuts per installation. Tauri is compatible with this split, so Electron is unnecessary.
+- Build unsigned Windows NSIS and MSI on Windows with WebView2. Build Linux AppImage and Debian on Linux with WebKitGTK. Preserve macOS source compatibility and the PWA, without requiring Apple enrollment. Keep optional tray, startup and shortcuts per installation. Tauri is compatible with this split and remains the preferred host.
+
+### Local Windows build constraint
+
+This Windows installation has WebView2 but no MSVC build tools, Docker engine or WSL distribution. Windows Application Control rejected the downloaded GNU Rust Cargo executable (error 4551). The [official Windows Tauri build](https://v2.tauri.app/start/prerequisites/) requires a working Rust toolchain and Microsoft C++ build tools. Keep application control in force and do not depend on CI, a cloud Rust build or signing fees.
+
+For a runnable installer in this environment, evaluate [Electron](https://www.electronjs.org/docs/latest/tutorial/security) as an isolated packaging fallback. Its prebuilt Chromium runtime increases download and disk size, and its release must receive security updates. It can use the same bundled React entry, typed host interface, PKCE flow, settings, storage and floating controls. Expose only narrowly scoped operations through an isolated preload. Keep Node unavailable to renderers, enforce the sandbox and local origin, block remote navigation, and keep this build tooling out of the web deployment. Never substitute a remote dashboard or disable Windows protections.
 
 ## Delivery and cost
 

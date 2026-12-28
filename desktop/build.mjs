@@ -1,0 +1,100 @@
+import { readFile, mkdir, writeFile, copyFile } from "node:fs/promises";
+import { Buffer } from "node:buffer";
+import { fileURLToPath, URL } from "node:url";
+import { resolve, join } from "node:path";
+import process from "node:process";
+import { build } from "esbuild";
+import postcss from "postcss";
+import tailwind from "@tailwindcss/postcss";
+import sharp from "sharp";
+
+const desktop = fileURLToPath(new URL(".", import.meta.url));
+const root = resolve(desktop, "..");
+const electron = process.argv[2] === "electron";
+const dest = join(desktop, electron ? "electron/dist" : "dist");
+const ui = electron ? join(dest, "ui") : dest;
+const icons = join(root, "src-tauri/icons");
+await Promise.all([ui, icons].map((path) => mkdir(path, { recursive: true })));
+
+const frontend = {
+  absWorkingDir: desktop,
+  tsconfig: "tsconfig.json",
+  entryPoints: ["dashboard.tsx", "floating.tsx", ...(electron ? [] : ["tauri.ts"])],
+  outdir: ui,
+  bundle: true,
+  minify: true,
+  target: "es2022",
+  loader: { ".css": "empty" },
+  define: { "process.env.NODE_ENV": '"production"' },
+};
+const compiled = await build({ ...frontend, write: false });
+for (const file of compiled.outputFiles) {
+  if (/olivepace:preview:v1|Write the project introduction|sb_secret_[a-zA-Z0-9_-]+/.test(file.text))
+    throw new Error("Private or preview fixture in packaged client");
+  await writeFile(file.path, file.contents);
+}
+
+const boot = await build({
+  entryPoints: [join(root, "src/lib/appearance.ts")], bundle: true, write: false, format: "esm",
+});
+const { appearanceBoot } = await import("data:text/javascript;base64," +
+  Buffer.from(boot.outputFiles[0].contents).toString("base64"));
+await writeFile(join(ui, "boot.js"), appearanceBoot);
+const css = await Promise.all(["app/globals.css", "features/workspace/workspace.css", "features/focus/floating.css"]
+  .map((name) => readFile(join(root, "src", name), "utf8")));
+const styles = await postcss([tailwind({ base: root, optimize: true })]).process(
+  css.join("\n") + '\n@source "../../desktop/dashboard.tsx";', { from: join(root, "src/app/globals.css") },
+);
+await writeFile(join(ui, "style.css"), styles.css);
+for (const file of ["olivepace.svg", "google.png", "icon-192.png", "grove-morning.webp", "grove-evening.webp",
+  "third-party-notices.txt"]) await copyFile(join(root, "public", file), join(ui, file));
+
+for (const name of ["dashboard", "floating"]) {
+  const main = name === "dashboard";
+  const page = `<!doctype html>
+<html lang="en" dir="ltr" data-palette="olive" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OlivePace</title>
+<script src="boot.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body><div id="root"></div>
+${main && !electron ? '<script src="tauri.js"></script>' : ''}
+<script src="${name}.js"></script>
+</body></html>`;
+  await writeFile(join(ui, main ? "index.html" : "floating.html"), page);
+}
+
+// Repackage the existing RGBA app icon. Keep generated formats out of the web bundle.
+const png = await readFile(join(root, "public/icon-512.png"));
+await writeFile(join(icons, "icon.png"), png);
+const sizes = [16, 32, 48, 64, 128, 256];
+const entries = await Promise.all(sizes.map((size) => sharp(png).resize(size, size).png().toBuffer()));
+const header = Buffer.alloc(6 + 16 * sizes.length);
+header.writeUInt16LE(1, 2);
+header.writeUInt16LE(sizes.length, 4);
+let offset = header.length;
+for (const [i, bytes] of entries.entries()) {
+  const pos = 6 + 16 * i;
+  header[pos] = header[pos + 1] = sizes[i] % 256;
+  header.writeUInt16LE(1, pos + 4);
+  header.writeUInt16LE(32, pos + 6);
+  header.writeUInt32LE(bytes.length, pos + 8);
+  header.writeUInt32LE(offset, pos + 12);
+  offset += bytes.length;
+}
+await writeFile(join(icons, "icon.ico"), Buffer.concat([header, ...entries]));
+await writeFile(join(icons, "32x32.png"), entries[1]);
+await writeFile(join(icons, "128x128.png"), entries[4]);
+await writeFile(join(icons, "128x128@2x.png"), entries[5]);
+
+if (electron) {
+  await build({
+    absWorkingDir: join(desktop, "electron"), tsconfig: "tsconfig.json",
+    entryPoints: ["main.ts", "preload.ts"], platform: "node", target: "node24",
+    bundle: true, external: ["electron"], outdir: dest, outExtension: { ".js": ".cjs" },
+  });
+}
+process.stdout.write("PASS  Packaged local assets, no development fixtures\n");

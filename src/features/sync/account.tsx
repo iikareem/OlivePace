@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LogOut, RefreshCw } from "lucide-react";
 import { browserClient } from "@/lib/supabase/browser";
+import { desktopHost, navigate } from "@/lib/desktop";
 import { localPreferences } from "@/lib/appearance";
 import type { Preferences } from "@/lib/preferences";
 import { Workspace } from "../workspace/workspace";
@@ -39,6 +40,7 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
   const [clearFailure, setClearFailure] = useState(false);
   const sync = useRef<AccountSync | null>(null);
   const uid = useRef(owner);
+  useEffect(() => desktopHost()?.onQuit(async () => { await sync.current?.flush(); }), []);
 
   useEffect(() => {
     let disposed = false;
@@ -61,7 +63,7 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
       if (!disposed) setView({ status: "error", pending: false });
     });
     const reconnect = () => {
-      if (!owner && !uid.current) location.replace("/today");
+      if (!owner && !uid.current) navigate("/today");
     };
     window.addEventListener("online", reconnect);
     const restore = (event: PageTransitionEvent) => {
@@ -108,7 +110,7 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
         {labels[view.status]}
       </span>
       {view.status === "expired" ? (
-        <a href="/sign-in">{t("Sign in", "سجّل دخولك")}</a>
+        <a href={desktopHost() ? "/index.html" : "/sign-in"}>{t("Sign in", "سجّل دخولك")}</a>
       ) : (
         ["error", "storage", "offline", "rejected"].includes(view.status) && (
           <button className="text-action" onClick={retry}>
@@ -169,7 +171,7 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
         setClearFailure(true);
         return;
       }
-      location.replace("/sign-in");
+      navigate("/sign-in");
     } catch {
       setBusy(false);
       setFailure(true);

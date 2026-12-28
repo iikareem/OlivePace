@@ -3,6 +3,8 @@ import Image from "next/image";
 import { ArrowRight, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { desktopHost, navigate } from "@/lib/desktop";
+import { publicConfig } from "@/lib/supabase/config";
 import { browserClient } from "@/lib/supabase/browser";
 import type { Locale } from "@/lib/preferences";
 import { copy } from "./copy";
@@ -44,11 +46,19 @@ export function AuthForm({ locale, callbackFailed }: { locale: Locale; callbackF
     try {
       const { auth } = browserClient();
       if (method === "google") {
-        const { error } = await auth.signInWithOAuth({
+        const host = desktopHost();
+        const redirectTo = host ? await host.callback(publicConfig()!.url) : location.origin + "/auth/callback";
+        const { data, error } = await auth.signInWithOAuth({
           provider: "google",
-          options: { redirectTo: location.origin + "/auth/callback" },
+          options: { redirectTo, skipBrowserRedirect: !!host },
         });
         if (error) setProblem("google");
+        else if (host) {
+          const code = await host.authorize(data.url);
+          const result = await auth.exchangeCodeForSession(code, data.flowId ? { flowId: data.flowId } : undefined);
+          if (result.error || !result.data.session) setProblem("google");
+          else navigate("/today");
+        }
       } else if (method === "email") {
         const { error } = await auth.signInWithOtp({ email: email.trim() });
         if (error) {
@@ -65,10 +75,10 @@ export function AuthForm({ locale, callbackFailed }: { locale: Locale; callbackF
           setProblem("code");
           return;
         }
-        location.replace("/today");
+        navigate("/today");
       }
     } catch {
-      setProblem("network");
+      setProblem(method === "google" ? "google" : "network");
     } finally {
       setBusy(false);
     }

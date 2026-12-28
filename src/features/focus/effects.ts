@@ -1,3 +1,4 @@
+import { desktopHost } from "@/lib/desktop";
 import { currentTime } from "../sync/clock-source";
 import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 import { type Screen } from "../workspace/model";
@@ -38,7 +39,7 @@ export function useFocusEffects({ data, device, detached, update, t, go, now: re
       });
     }
     const changes = autoAdvance(data, now);
-    if (changes && (detached || !document.hidden)) update(changes);
+    if (changes && (detached || desktopHost() || !document.hidden)) update(changes);
   });
 
   useEffect(() => {

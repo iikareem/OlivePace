@@ -1,3 +1,4 @@
+import { desktopHost } from "../../lib/desktop";
 import { update } from "idb-keyval";
 import type { Clock } from "./clock";
 import type { SoundPreferences } from "./sounds";
@@ -30,6 +31,8 @@ export async function claimBoundary(key: string) {
 
 export async function allowNotifications() {
   try {
+    const host = desktopHost();
+    if (host) return await host.permission();
     return "Notification" in window && (Notification.permission === "granted" ||
       (Notification.permission === "default" && await Notification.requestPermission() === "granted"));
   } catch {
@@ -38,6 +41,8 @@ export async function allowNotifications() {
 }
 
 export async function notify(body: string, tag: string) {
+  const host = desktopHost();
+  if (host) return host.notify(body).catch(() => {});
   if (!("Notification" in window) || Notification.permission !== "granted") return;
   // Suppress platform audio so notifications are independent of the sound selection.
   const options = { body, tag, silent: true };

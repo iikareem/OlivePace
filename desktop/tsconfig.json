@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "paths": {
+      "@/lib/supabase/browser": ["./client.ts"],
+      "@/lib/supabase/config": ["./client.ts"],
+      "next/image": ["./image.tsx"],
+      "@/*": ["../src/*"]
+    },
+    "types": ["node", "react", "react-dom"]
+  },
+  "include": ["*.ts", "*.tsx", "../src/**/*.d.ts"]
+}

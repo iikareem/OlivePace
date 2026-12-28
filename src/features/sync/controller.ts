@@ -1,3 +1,4 @@
+import { navigate } from "@/lib/desktop";
 import { z } from "zod";
 import { browserClient } from "@/lib/supabase/browser";
 import { emptyData, type Data } from "../workspace/model";
@@ -134,7 +135,7 @@ export class AccountSync {
       this.tab.onmessage = (event) => {
         if (event.data === "signout") {
           this.stop();
-          location.replace("/sign-in");
+          navigate("/sign-in");
         } else void this.sync();
       };
     }
@@ -340,6 +341,10 @@ export class AccountSync {
       }
     }
   };
+
+  flush() {
+    return this.saving;
+  }
 
   stop(signingOut = false) {
     this.disposed = true;

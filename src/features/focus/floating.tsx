@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
+import { desktopHost } from "@/lib/desktop";
+import { useNativeTimer } from "./native-timer";
 import { applyAppearance } from "@/lib/appearance";
 import type { Screen } from "../workspace/model";
 import { currentTime } from "../sync/clock-source";
@@ -99,6 +101,14 @@ export function useFloating(screen: Omit<Screen, "floatTimer" | "detached">, ref
       else panel.current?.querySelector("select")?.focus();
       return;
     }
+    const desktop = desktopHost();
+    if (desktop && window.BroadcastChannel) {
+      pending.current = true;
+      try { await desktop.openTimer(display); }
+      catch { if (alive.current) setHost("panel"); }
+      finally { pending.current = false; }
+      return;
+    }
     const api = (window as Window & { documentPictureInPicture?: Pip }).documentPictureInPicture;
     if (!api) return setHost("panel");
     pending.current = true;
@@ -122,6 +132,7 @@ export function useFloating(screen: Omit<Screen, "floatTimer" | "detached">, ref
     try { pip?.resizeTo(width, height); } catch { /* User resizing remains available. */ }
   };
   const view = timerView(data, now, { locale, theme, palette });
+  useNativeTimer(screen, view, display, open, change);
   const action = (value: TimerCommand) => {
     const patch = timerCommand(data, view.revision, value, currentTime());
     if (patch) update(patch);

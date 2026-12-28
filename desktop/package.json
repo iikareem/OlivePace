@@ -1,0 +1,17 @@
+{
+  "name": "olivepace-desktop",
+  "productName": "OlivePace",
+  "version": "0.1.0",
+  "description": "OlivePace — Grow at your own pace.",
+  "author": "OlivePace contributors",
+  "private": true,
+  "scripts": {
+    "assets": "node build.mjs",
+    "check": "tsc -p tsconfig.json",
+    "tauri": "cd .. && tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

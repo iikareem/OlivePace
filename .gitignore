@@ -16,3 +16,11 @@ next-env.d.ts
 /.olivepace/
 /supabase/.temp/
 /.vercel/
+/artifacts/
+/desktop/node_modules/
+/desktop/dist/
+/desktop/electron/node_modules/
+/desktop/electron/dist/
+/src-tauri/target/
+/src-tauri/gen/
+/src-tauri/icons/
