@@ -12,6 +12,8 @@ export type Clock = {
   intervals: Interval[];
   overtime?: boolean;
   previousId?: string;
+  alertDevice?: string;
+  breakKind?: "short" | "long";
   settings?: Profile;
   activity?: string;
   category?: string;
@@ -87,10 +89,14 @@ export function changeTarget(clock: Clock, minutes: number, now: number): Clock 
   return readClock(clock, now).running ? resumeClock(changed, now) : changed;
 }
 
+export function breakKind(mode: Mode, completed: number, rounds: number) {
+  return mode === "pomodoro" && completed > 0 && completed % rounds === 0 ? "long" : "short";
+}
+
 export function breakMinutes(mode: Mode, ms: number, completed: number, short = 5, long = 15, rounds = 4) {
   if (mode === "stopwatch") return 0;
   if (mode === "flowtime") return Math.min(20, Math.ceil(ms / (5 * minute)));
-  return completed > 0 && completed % rounds === 0 ? long : short;
+  return breakKind(mode, completed, rounds) === "long" ? long : short;
 }
 
 export function digits(milliseconds: number, countdown = false) {

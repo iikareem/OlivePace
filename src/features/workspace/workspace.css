@@ -910,3 +910,22 @@
   color: var(--color-on-primary);
   box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 4px var(--color-line);
 }
+.cue-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+.cue-row .op-secondary {
+  width: 46px;
+  height: 46px;
+}
+.sound-settings h3 {
+  font-weight: 600;
+  padding-top: 16px;
+  border-top: 1px solid var(--edge);
+}
+.sound-settings input[type="range"] {
+  padding-inline: 0;
+  cursor: pointer;
+}

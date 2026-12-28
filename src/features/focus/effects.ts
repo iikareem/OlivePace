@@ -1,12 +1,19 @@
 import { currentTime } from "../sync/clock-source";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 import { type Screen } from "../workspace/model";
 import { pauseClock, readClock, resumeClock, totalTime } from "./clock";
 import { autoAdvance, startFocus } from "./actions";
 
-export function useFocusEffects({ data, update, t, go, now: renderTime }: Screen) {
+import { boundaryKey, claimBoundary, notify, phaseSound } from "./alerts";
+import {
+  audible, closeSound, observeSound, playAmbient, playSound, quiet, setVolume, soundReady, unlockSound,
+} from "./sounds";
+
+export function useFocusEffects({ data, device, update, t, go, now: renderTime }: Screen) {
   const { clock, shortcuts } = data;
   const sound = clock?.phase === "focus" ? (clock.settings ?? data.profile).sound : "off";
+  const audio = data.audio ?? quiet;
+  const ready = useSyncExternalStore(observeSound, soundReady, () => false);
   const due =
     clock && clock.since !== null && clock.target !== null
       ? clock.since + clock.target - totalTime(clock.intervals)
@@ -15,18 +22,20 @@ export function useFocusEffects({ data, update, t, go, now: renderTime }: Screen
     if (!clock || !readClock(clock, currentTime()).reached) return;
     const now = currentTime();
     if (now - time > 2000) return;
-    if (data.notifications && "Notification" in window && Notification.permission === "granted") {
-      try {
-        new Notification("OlivePace", {
-          body:
-            clock.phase === "focus"
-              ? t("Focus time is up.", "وقت التركيز خلص.")
-              : t("Break is over.", "الراحة خلصت."),
-          tag: clock.id,
-        });
-      } catch {
-        /* Some mobile browsers require push support. */
-      }
+    const key = boundaryKey(clock, device);
+    const cue = phaseSound(clock, audio);
+    const canPlay = audible(audio) && cue !== "silent" && soundReady();
+    if (key && (data.notifications || canPlay)) {
+      void claimBoundary(key).then((won) => {
+        if (!won || currentTime() - time > 2000) return;
+        if (canPlay) playSound(cue);
+        if (data.notifications) {
+          const message = clock.phase === "focus"
+            ? t("Focus time is up.", "وقت التركيز خلص.")
+            : t("Break is over.", "الراحة خلصت.");
+          void notify(message, clock.id);
+        }
+      });
     }
     const changes = autoAdvance(data, now);
     if (changes && !document.hidden) update(changes);
@@ -36,7 +45,7 @@ export function useFocusEffects({ data, update, t, go, now: renderTime }: Screen
     if (due === null || due < currentTime()) return;
     const id = window.setTimeout(() => onBoundary(due), Math.max(0, due - currentTime()) + 25);
     return () => clearTimeout(id);
-  }, [due]);
+  }, [due, clock?.id]);
 
   const hotkey = useEffectEvent((event: KeyboardEvent) => {
     if (
@@ -68,32 +77,53 @@ export function useFocusEffects({ data, update, t, go, now: renderTime }: Screen
   }, [shortcuts]);
 
   const playing = !!clock && readClock(clock, renderTime).running;
+  const selected = clock?.alertDevice === device;
+  const enabled = audible(audio);
+  const needed = enabled && (sound !== "off" || (data.alertDevice === device || selected) &&
+    (audio.ticking || [audio.focus, audio.short, audio.long].some((cue) => cue !== "silent")));
+  const unlock = useEffectEvent(() => { void unlockSound(audio); });
   useEffect(() => {
-    if (!playing || sound === "off" || !window.AudioContext) return;
-    const audio = new AudioContext();
-    const buffer = audio.createBuffer(1, audio.sampleRate * 4, audio.sampleRate);
-    const samples = buffer.getChannelData(0);
-    let previous = 0;
-    for (let i = 0; i < samples.length; i++) {
-      const noise = Math.random() * 2 - 1;
-      previous = (previous + 0.02 * noise) / 1.02;
-      samples[i] = sound === "brown" ? previous * 0.5 : noise * 0.045;
-    }
-    const source = audio.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
-    source.connect(audio.destination);
-    source.start();
-    const resume = () => {
-      if (audio.state === "suspended") void audio.resume().catch(() => {});
-    };
-    window.addEventListener("pointerdown", resume);
+    if (!needed || ready) return;
+    const activate = () => unlock();
+    window.addEventListener("pointerdown", activate);
+    window.addEventListener("keydown", activate);
+    window.addEventListener("click", activate);
     return () => {
-      window.removeEventListener("pointerdown", resume);
-      source.stop();
-      void audio.close();
+      window.removeEventListener("pointerdown", activate);
+      window.removeEventListener("keydown", activate);
+      window.removeEventListener("click", activate);
     };
-  }, [playing, sound]);
+  }, [needed, ready]);
+  useEffect(() => { setVolume(audio); }, [audio]);
+  useEffect(() => () => closeSound(), []);
+
+  const ticking = selected && audio.ticking;
+  const id = clock?.id;
+  const tick = useEffectEvent(() => {
+    if (clock && readClock(clock, currentTime()).running) playSound("tick");
+  });
+  useEffect(() => {
+    if (!playing || !enabled || !ready || (!ticking && sound === "off")) return;
+    const play = () => {
+      const stop = sound === "off" ? undefined : playAmbient(sound);
+      const pulse = ticking ? window.setInterval(() => tick(), 1000) : undefined;
+      return () => {
+        stop?.();
+        window.clearInterval(pulse);
+      };
+    };
+    // Only one audible tab per timer. Queued tabs take over on close.
+    if (!navigator.locks) return play();
+    const controller = new AbortController();
+    const { signal } = controller;
+    void navigator.locks.request("olivepace:audio:" + id, { signal }, async () => {
+      if (signal.aborted) return;
+      const stop = play();
+      await new Promise<void>((done) => signal.addEventListener("abort", () => done(), { once: true }));
+      stop();
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [playing, id, sound, enabled, ready, ticking]);
 }
 export function FocusEffects({ screen }: { screen: Screen }) {
   useFocusEffects(screen);

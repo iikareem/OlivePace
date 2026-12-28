@@ -1,3 +1,4 @@
+import { soundIds } from "../focus/sounds";
 import { palettes } from "../../lib/preferences";
 import { z } from "zod";
 import { items } from "../garden/rewards";
@@ -95,6 +96,8 @@ const clock = z
     intervals: spans,
     overtime: bool.optional(),
     previousId: id.optional(),
+    alertDevice: z.uuid().optional(),
+    breakKind: z.enum(["short", "long"]).optional(),
     settings: profile.optional(),
     activity: category.optional(),
     category: category.optional(),
@@ -155,6 +158,15 @@ export const dataSchema = z
     companion: label.max(30),
     inventory: z.array(cosmetic).refine(distinct),
     notifications: bool,
+    alertDevice: z.uuid().optional(),
+    audio: z.strictObject({
+      focus: z.enum(soundIds),
+      short: z.enum(soundIds),
+      long: z.enum(soundIds),
+      volume: z.int().min(0).max(100),
+      ticking: bool,
+      muted: bool,
+    }).optional(),
     shortcuts: bool.optional(),
     pot: cosmetic.optional(),
     weekLocale: locale.optional(),

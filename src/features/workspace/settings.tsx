@@ -1,7 +1,8 @@
+import { SoundSettings } from "../focus/sound-settings";
 import { Appearance } from "./appearance";
 import { useFormVersion } from "./use-draft";
 import { type ReactNode, useState } from "react";
-import { ArrowDown, ArrowUp, Bell, Check, SlidersHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, SlidersHorizontal } from "lucide-react";
 import { ProfileEditor } from "../focus/profile";
 import { reorder } from "../planning/planning";
 import { nameOf, type Data, type Screen, type Widget } from "./model";
@@ -91,7 +92,6 @@ export function LayoutOptions({ screen }: { screen: Screen }) {
 export function Preferences({ screen }: { screen: Screen }) {
   const { data, update, t, locale } = screen;
   const [edit, setEdit] = useState(false);
-  const [denied, setDenied] = useState(false);
   const [saved, setSaved] = useState(false);
   const draft = useFormVersion([data.daily, data.home, data.rewards, data.shortcuts], t);
   return (
@@ -163,41 +163,7 @@ export function Preferences({ screen }: { screen: Screen }) {
           <SlidersHorizontal size={16} />
           {t("Focus profile", "بروفايل التركيز")} · {nameOf(data.profile, locale)}
         </button>
-        <button
-          className="op-secondary"
-          aria-pressed={data.notifications}
-          onClick={async () => {
-            if (data.notifications) {
-              update({ notifications: false });
-              return;
-            }
-            const ok =
-              "Notification" in window &&
-              (await Notification.requestPermission().catch(() => "denied")) === "granted";
-            setDenied(!ok);
-            if (ok) update({ notifications: true });
-          }}
-        >
-          <Bell size={16} />
-          {data.notifications
-            ? t("Mute timer alerts", "اقفل تنبيهات المؤقت")
-            : t("Enable timer alerts", "فعّل تنبيهات المؤقت")}
-        </button>
       </div>
-      <p className="subtle mt-3">
-        {t(
-          "Alerts apply to this device while the app is open.",
-          "التنبيهات للجهاز ده طول ما التطبيق مفتوح.",
-        )}
-      </p>
-      {denied && (
-        <p className="subtle" role="status">
-          {t(
-            "Notifications are unavailable. Your timer still works.",
-            "التنبيهات مش متاحة. المؤقت لسه شغال.",
-          )}
-        </p>
-      )}
       {edit && <ProfileEditor screen={screen} close={() => setEdit(false)} />}
     </section>
   );
@@ -211,6 +177,7 @@ export function SettingsPage({ screen, children }: { screen: Screen; children: R
         <Preferences screen={screen} />
       </div>
       <div className="op-stack">
+        <SoundSettings screen={screen} />
         <LayoutOptions screen={screen} />
       </div>
       {children}

@@ -1,4 +1,5 @@
 import {
+  breakKind,
   breakMinutes,
   changeTarget,
   createClock,
@@ -24,7 +25,7 @@ export function startFocus(data: Data, id: string | null, now: number): Partial<
   const { mode, duration, activity } = settings;
   const clock = createClock(mode, "focus", mode === "pomodoro" ? duration : null, id, now);
   return {
-    clock: { ...clock, settings, category: task?.category, activity },
+    clock: { ...clock, alertDevice: data.alertDevice, settings, category: task?.category, activity },
     selected: id,
     suggestion: 0,
     breakProfile: undefined,
@@ -59,7 +60,12 @@ export function finishFocus(data: Data, now: number, takeBreak = false): Partial
       : data.selected,
     clock:
       takeBreak && rest
-        ? { ...createClock(clock.mode, "break", rest, null, now), settings: profile }
+        ? {
+            ...createClock(clock.mode, "break", rest, null, now),
+            alertDevice: data.alertDevice,
+            breakKind: breakKind(clock.mode, rounds, profile.rounds),
+            settings: profile,
+          }
         : null,
     suggestion,
     breakProfile: suggestion ? profile : undefined,
@@ -70,7 +76,12 @@ export function takeSuggestion(data: Data, now: number): Partial<Data> {
   if (data.clock || !data.suggestion) return {};
   const settings = data.breakProfile ?? data.profile;
   return {
-    clock: { ...createClock(settings.mode, "break", data.suggestion, null, now), settings },
+    clock: {
+      ...createClock(settings.mode, "break", data.suggestion, null, now),
+      alertDevice: data.alertDevice,
+      breakKind: breakKind(settings.mode, data.rounds, settings.rounds),
+      settings,
+    },
     suggestion: 0,
     breakProfile: undefined,
   };

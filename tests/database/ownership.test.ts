@@ -2,6 +2,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync, readdirSync } from "node:fs";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { purchase, rewardsFor } from "../../src/features/garden/rewards";
+import { quiet } from "../../src/features/focus/sounds";
+import { boundaryKey } from "../../src/features/focus/alerts";
 import { finishFocus, startFocus } from "../../src/features/focus/actions";
 import { pauseClock, resumeClock, minute, readClock, totalTime } from "../../src/features/focus/clock";
 import { decodeBackup, encodeBackup } from "../../src/features/data/backup";
@@ -308,6 +310,29 @@ it("reads changes by revision, distinguishes an unset field and scopes device al
   expect(
     (await db.query("select reflection,next_step from olivepace.reviews where user_id=$1", [owner])).rows,
   ).toEqual([{ reflection: "Review", next_step: "Practice" }]);
+});
+
+it("round-trips palette, sound and a stable session recipient between device reads", async () => {
+  const owner = await newOwner();
+  const recipient = crypto.randomUUID();
+  const other = crypto.randomUUID();
+  const data = { ...emptyData(), alertDevice: recipient, palette: "ocean" as const,
+    theme: "system" as const, audio: { ...quiet, focus: "zen" as const } };
+  const live = { ...data, ...startFocus(data, null, Date.now()) };
+  await save(owner, 0, crypto.randomUUID(), live);
+  const snapshot = async (device: string) => (await db.query<{value: {record: typeof live}}>(
+    "select olive_read($1,$2,$3,$4) as value", [0, owner, device, true],
+  )).rows[0]!.value.record;
+  const a = await snapshot(recipient);
+  expect(a).toMatchObject({ palette: "ocean", theme: "system", audio: data.audio, notifications: false });
+  expect(boundaryKey(a.clock!, recipient)).toBeTruthy();
+  await db.query("select olive_commit($1,$2,$3,$4,$5::text[])", [
+    owner, 1, crypto.randomUUID(), JSON.stringify({ alertDevice: other }), ["alertDevice"],
+  ]);
+  const b = await snapshot(other);
+  expect(b.alertDevice).toBe(other);
+  expect(boundaryKey(b.clock!, other)).toBeNull();
+  expect(b.clock).toEqual(a.clock);
 });
 
 it("rehearses rollback of an interrupted upgrade without touching auth identities", async () => {

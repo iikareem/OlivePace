@@ -36,7 +36,7 @@ export type Status =
   | "storage"
   | "invalid"
   | "rejected";
-export type View = { status: Status; data?: Data; pending: boolean; remote?: Remote };
+export type View = { status: Status; device?: string; data?: Data; pending: boolean; remote?: Remote };
 
 export class AccountSync {
   private client = browserClient();
@@ -67,6 +67,7 @@ export class AccountSync {
     if (this.cache?.rejected && status !== "invalid") status = "rejected";
     if (this.expired) status = "expired";
     this.render({
+      device: this.device,
       status: this.storageFailed && !["expired", "conflict"].includes(status) ? "storage" : status,
       data:
         this.cache && !this.expired

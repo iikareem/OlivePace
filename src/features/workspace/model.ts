@@ -1,3 +1,4 @@
+import type { SoundPreferences } from "../focus/sounds";
 import { type Clock, type Interval, type Mode, minute, pauseClock, totalTime } from "../focus/clock";
 import type { Locale, Palette, Theme } from "@/lib/preferences";
 
@@ -102,6 +103,8 @@ export type Data = {
   dismissedDay?: string;
   inventory: string[];
   notifications: boolean;
+  alertDevice?: string;
+  audio?: SoundPreferences;
   shortcuts?: boolean;
 };
 export type Update = (changes: Partial<Data>) => void;
@@ -111,6 +114,7 @@ export type Screen = {
   now: number;
   t: Translate;
   locale: Locale;
+  device: string;
   palette: Palette;
   theme: Theme;
   go: (page: Page) => void;

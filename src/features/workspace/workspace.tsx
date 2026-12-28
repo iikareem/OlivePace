@@ -52,6 +52,7 @@ function locationPage(home: Page) {
 }
 
 type WorkspaceProps = {
+  device: string;
   data: Data;
   preferences: Preferences;
   preview?: boolean;
@@ -62,6 +63,7 @@ type WorkspaceProps = {
 };
 
 export function Workspace({
+  device,
   preferences,
   preview = false,
   autoUpdates = true,
@@ -96,6 +98,7 @@ export function Workspace({
     if (!data.theme) patch.theme = theme;
     if (!data.palette) patch.palette = palette;
     if (!data.language) patch.language = locale;
+    if (data.notifications && !data.alertDevice) patch.alertDevice = device;
     if (Object.keys(patch).length) onChange(patch);
   }, [
     autoUpdates,
@@ -107,6 +110,9 @@ export function Workspace({
     data.palette,
     palette,
     data.language,
+    device,
+    data.notifications,
+    data.alertDevice,
     locale,
     theme,
     onChange,
@@ -157,7 +163,7 @@ export function Workspace({
     setMore(false);
     location.hash = next;
   };
-  const screen: Screen = { data, update, now, t, go, locale, theme, palette };
+  const screen: Screen = { device, data, update, now, t, go, locale, theme, palette };
   const titles = {
     today: t("Today", "النهارده"),
     focus: t("Focus", "التركيز"),

@@ -11,10 +11,19 @@ const key = "olivepace:preview:v1";
 
 export function Preview({ preferences }: { preferences: Preferences }) {
   const [data, setData] = useState<Data | null>(null);
+  const [device, setDevice] = useState("");
   const [error, setError] = useState(false);
   useEffect(() => {
     if (process.env.NODE_ENV !== "development") return;
     const load = () => {
+      const deviceKey = key + ":device";
+      try {
+        const id = localStorage.getItem(deviceKey) ?? crypto.randomUUID();
+        localStorage.setItem(deviceKey, id);
+        setDevice(id);
+      } catch {
+        setDevice(crypto.randomUUID());
+      }
       try {
         const raw = localStorage.getItem(key);
         const record: Data = raw ? dataSchema.parse(JSON.parse(raw)) : sampleData(Date.now());
@@ -44,6 +53,7 @@ export function Preview({ preferences }: { preferences: Preferences }) {
   return (
     <Workspace
       data={data}
+      device={device}
       preferences={preferences}
       preview
       status={warning}

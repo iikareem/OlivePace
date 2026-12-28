@@ -8,6 +8,11 @@ import { dataSchema } from "./schema";
 const backup = z.strictObject({ version: z.literal(1), data: dataSchema });
 export function encodeBackup(data: Data, now = currentTime()) {
   const record = { ...data, notifications: false, clock: data.clock ? pauseClock(data.clock, now) : null };
+  delete record.alertDevice;
+  if (record.clock) {
+    record.clock = { ...record.clock };
+    delete record.clock.alertDevice;
+  }
   return JSON.stringify({ version: 1, data: record });
 }
 
@@ -60,6 +65,8 @@ export function decodeBackup(raw: string): Data {
   }
   if (data.selected) data.selected = mapId(data.selected);
   data.notifications = false;
+  delete data.alertDevice;
+  if (data.clock) delete data.clock.alertDevice;
   return data;
 }
 

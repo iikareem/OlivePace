@@ -198,6 +198,7 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
       <Workspace
         preferences={owner ? preferences : localPreferences()}
         data={local}
+        device={view.device!}
         autoUpdates={["synced", "offline", "storage", "error"].includes(view.status)}
         status={status}
         accountActions={actions}
