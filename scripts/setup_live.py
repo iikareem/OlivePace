@@ -54,9 +54,10 @@ def verify_bundle():
         require(not session.probe("refusedWorkspace"), "unexpected observer initialization state")
         denied = session.d.execute_async_script("""
             const done=arguments[arguments.length-1];
-            fetch('https://olivepace.invalid/rest/v1/rpc/olive_commit',
-                {method:'POST',body:'{}'}).then(()=>done(false))
-              .catch(error=>done(error.message==='Test workspace protection'));
+            Promise.all(['olive_commit','olive_commit_v2'].map(name =>
+              fetch('https://olivepace.invalid/rest/v1/rpc/'+name, {method:'POST',body:'{}'})
+                .then(()=>false).catch(error=>error.message==='Test workspace protection')
+            )).then(results=>done(results.every(Boolean)));
         """)
         require(denied and session.probe("refusedWorkspace"), "unverified test write was not blocked")
     return "local observer rejected an unverified write before network access"

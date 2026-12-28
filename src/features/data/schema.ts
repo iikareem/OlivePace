@@ -175,6 +175,7 @@ export const dataSchema = z
     language: locale.optional(),
     theme: z.enum(["light", "dark", "system"]).optional(),
     palette: z.enum(palettes).optional(),
+    floatingDisplay: z.enum(["minimal", "compact", "expanded"]).optional(),
     zone: z.string().max(80).optional(),
   })
   .refine(validLinks, "Invalid reference, duplicate ID or overlapping time");

@@ -1,4 +1,4 @@
-import { navigate } from "@/lib/desktop";
+import { desktopHost, navigate } from "@/lib/desktop";
 import { z } from "zod";
 import { browserClient } from "@/lib/supabase/browser";
 import { emptyData, type Data } from "../workspace/model";
@@ -139,12 +139,18 @@ export class AccountSync {
         } else void this.sync();
       };
     }
-    this.poll = window.setInterval(this.wake, 60000);
+    this.watchChanges(false);
     await this.sync();
   }
 
+  private watchChanges(connected: boolean) {
+    clearInterval(this.poll);
+    // Read the lightweight revision more often only while the stream is down.
+    this.poll = window.setInterval(this.wake, connected ? 60_000 : 8_000);
+  }
+
   private wake = () => {
-    if (!document.hidden) void this.sync();
+    if (!document.hidden || desktopHost() || this.cache?.base.clock) void this.sync();
   };
   private reconnect = () => {
     this.verified = false;
@@ -168,23 +174,31 @@ export class AccountSync {
     this.verified = true;
     if (!this.channel && !this.disposed) {
       this.channel = this.client
-        .channel("olivepace-" + this.owner)
+        .channel("olivepace-" + this.owner, { config: { postgres_changes_options: { wait: true } } })
         .on(
           "postgres_changes",
           { event: "UPDATE", schema: "public", table: "profiles", filter: "user_id=eq." + this.owner },
           (message) => {
-            if (Number(message.new.revision) > (this.cache?.revision ?? 0)) void this.sync();
+            if (message.new.user_id === this.owner && Number(message.new.revision) > (this.cache?.revision ?? 0))
+              void this.sync();
           },
         )
-        .subscribe();
+        .subscribe((state) => {
+          if (this.disposed || this.expired) return;
+          const connected = state === "SUBSCRIBED";
+          this.watchChanges(connected);
+          // Cover changes between the initial read and actual replication, and
+          // changes missed while a suspended browser or desktop rejoined.
+          if (connected) void this.sync();
+        });
     }
     return true;
   }
 
   private async fetchRemote() {
     const requested = Date.now();
-    const { data, error } = await this.client.rpc("olive_read", {
-      p_since: this.cache?.revision ?? null,
+    const { data, error } = await this.client.rpc("olive_read_v2", {
+      p_since: this.cache?.format === 2 ? this.cache.revision : null,
       p_owner: this.owner,
       p_device: this.device,
       p_alerts: this.cache?.alerts ?? null,
@@ -201,13 +215,18 @@ export class AccountSync {
 
   private applyRemote(remote: Remote) {
     if (this.disposed || this.expired) return;
-    const next = this.cache
-      ? reconcile(this.cache, remote)
+    // A v1 client can have the latest revision without the new preference.
+    // Refresh its base once, keeping every pending local operation.
+    const cached = this.cache;
+    const next = cached
+      ? cached.format !== 2 && remote.revision === cached.revision && remote.record
+        ? { ...cached, base: remote.record }
+        : reconcile(cached, remote)
       : { owner: this.owner, revision: remote.revision, base: remote.record ?? emptyData(), queue: [] };
     if (next === null) {
       this.remote = remote;
       this.status("conflict");
-    } else if (next !== this.cache) void this.store(next);
+    } else if (next !== cached || cached?.format !== 2) void this.store({ ...next, format: 2 });
   }
 
   update = (patch: Partial<Data>, replace = false) => {
@@ -297,7 +316,7 @@ export class AccountSync {
             return;
           }
           const payload = commitPayload(current, parsed.data);
-          const { data, error, status } = await this.client.rpc("olive_commit", payload);
+          const { data, error, status } = await this.client.rpc("olive_commit_v2", payload);
           if (error) {
             if (status >= 400 && status < 500 && ![401, 403, 408, 425, 429].includes(status)) {
               await this.rejectDraft();

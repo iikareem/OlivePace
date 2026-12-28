@@ -31,7 +31,6 @@ export function useNativeTimer(
     }
     if (message.type === "display" && Object.hasOwn(windowSizes, message.display)) {
       change(message.display);
-      void desktopHost()?.openTimer(message.display).catch(() => {});
     }
   });
   const shortcut = useEffectEvent((name: Shortcut) => {

@@ -1,4 +1,5 @@
 import type { SoundPreferences } from "../focus/sounds";
+import type { Display } from "../focus/companion-window";
 import { type Clock, type Interval, type Mode, minute, pauseClock, totalTime } from "../focus/clock";
 import type { Locale, Palette, Theme } from "@/lib/preferences";
 
@@ -76,6 +77,7 @@ export type Data = {
   language?: Locale;
   theme?: "light" | "dark" | "system";
   palette?: Palette;
+  floatingDisplay?: Display;
   zone?: string;
   layouts?: Partial<Record<"desktop" | "phone", Widget[]>>;
   tasks: Task[];

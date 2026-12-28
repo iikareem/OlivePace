@@ -155,7 +155,10 @@ class SetupTests(unittest.TestCase):
             self.assertFalse(project.database(checks, True, None))
             self.assertEqual(checks.results["Hosted anonymous isolation"], "PASS")
             self.assertEqual(checks.results["Remote migration dry run"], "BLOCKED")
-            self.assertEqual(req.call_count, 3)
+            self.assertEqual(
+                [call.args[0].split("/rest/v1/")[-1] for call in req.call_args_list[1:]],
+                ["profiles?select=user_id&limit=1", "rpc/olive_read", "rpc/olive_read_v2"],
+            )
             for call in req.call_args_list[1:]:
                 self.assertTrue(call.args[0].startswith(ENV[PUBLIC[0]] + "/rest/v1/"))
                 self.assertTrue(call.kwargs["deny"])

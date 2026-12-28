@@ -178,14 +178,16 @@ function commands() {
       throw new Error("Desktop setting unavailable");
     }
   });
-  handle("open-timer", (display: string) => {
+  handle("open-timer", (display: string, resizeOnly: boolean) => {
     const [width, height] = display === "minimal" ? [220, 108]
       : display === "expanded" ? [330, 242] : [284, 174];
     if (!timer) {
+      if (resizeOnly) return;
       timer = openWindow(true, width, height);
       timer.on("closed", () => { timer = null; });
     } else {
       timer.setContentSize(width, height);
+      if (resizeOnly) return;
       timer.restore();
       timer.show();
       timer.focus();

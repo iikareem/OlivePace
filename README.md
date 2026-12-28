@@ -62,6 +62,14 @@ Select **Use this device** in Settings to receive alerts there from the next pha
 
 </details>
 
+## Sync across web and desktop
+
+Sign in to the same account on each device. Start a timer on the web, pause it on desktop, and resume from either one. Both clients use the same session ID, active intervals and focus history. They also share tasks, habits, goals, dashboard layouts, themes, language, sounds and the selected floating timer mode.
+
+Install desktop **0.1.1 or later** to share the floating display mode. Moving or closing a window, granting notification permission, setting OS shortcuts and launching at startup remain local to each device. Choose one alerting device in Settings.
+
+When reconnecting, wait for **Synced** before switching devices. Independent settings changes merge automatically. If both devices edited the same setting, review the conflict before choosing a version. Keep local data intact while changes are pending.
+
 ## Architecture
 
 OlivePace uses **Next.js App Router, React, strict TypeScript, and Tailwind CSS**. Supabase provides authentication, PostgreSQL, and Realtime. Serwist manages the PWA service worker.

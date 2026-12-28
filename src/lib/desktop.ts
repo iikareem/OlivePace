@@ -20,7 +20,7 @@ export function validDesktop(value: DesktopOptions) {
 // arbitrary IPC or unrestricted URL opener is available to the React app.
 export type DesktopHost = {
   configure: (options: DesktopOptions, save: boolean, locale: Locale) => Promise<boolean>;
-  openTimer: (display: Display) => Promise<void>;
+  openTimer: (display: Display, resizeOnly?: boolean) => Promise<void>;
   closeTimer: () => void;
   status: (text: string) => void;
   onShortcut: (handle: (name: Shortcut) => void) => () => void;

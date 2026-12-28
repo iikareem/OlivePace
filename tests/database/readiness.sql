@@ -8,6 +8,8 @@ with expected(relation) as (
 ), endpoints(signature) as (
   values ('public.olive_read(bigint,uuid,uuid,boolean)'),
          ('public.olive_commit(uuid,bigint,uuid,jsonb,text[])'),
+         ('public.olive_read_v2(bigint,uuid,uuid,boolean)'),
+         ('public.olive_commit_v2(uuid,bigint,uuid,jsonb,text[])'),
          ('public.olive_delete_account(uuid,text)')
 )
 select

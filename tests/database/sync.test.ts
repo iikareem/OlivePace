@@ -1,0 +1,231 @@
+import { PGlite } from "@electric-sql/pglite";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { prepareDatabase } from "./fixture";
+import { AccountSync, type View } from "../../src/features/sync/controller";
+import { emptyData, newTask, type Data } from "../../src/features/workspace/model";
+import { defaultLayout } from "../../src/features/workspace/layout";
+import { timerCommand, timerView } from "../../src/features/focus/companion-window";
+import { finishFocus, startFocus } from "../../src/features/focus/actions";
+import { minute, totalTime } from "../../src/features/focus/clock";
+import { quiet } from "../../src/features/focus/sounds";
+import { rewardsFor } from "../../src/features/garden/rewards";
+import type { Stored } from "../../src/features/sync/state";
+
+// Two real controllers and the migrated PostgreSQL database. Only session,
+// IndexedDB and network delivery are simulated. This is not a hosted login test.
+const { browserClient, loadCache } = vi.hoisted(() => ({ browserClient: vi.fn(), loadCache: vi.fn() }));
+vi.mock("@/lib/supabase/browser", () => ({ browserClient }));
+vi.mock("@/lib/desktop", () => ({ desktopHost: () => undefined }));
+vi.mock("../../src/features/sync/cache", () => ({
+  loadCache, saveCache: vi.fn(), rememberAccount: vi.fn(), unbindAccount: vi.fn(),
+}));
+
+const db = new PGlite();
+const connections = new Set<ReturnType<typeof device>>();
+beforeAll(() => prepareDatabase(db), 30000);
+afterEach(async () => {
+  for (const peer of connections) await peer.sync.stop();
+  connections.clear();
+  vi.unstubAllGlobals();
+});
+afterAll(() => db.close());
+
+async function account() {
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { setInterval, setTimeout }));
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { hidden: false }));
+  vi.stubGlobal("navigator", { onLine: true });
+  const id = crypto.randomUUID();
+  await db.exec("reset role");
+  await db.query("insert into auth.users values ($1,now())", [id]);
+  await db.exec("set role authenticated");
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)", [id]);
+  return id;
+}
+
+type Message = { new: { user_id: string; revision: number } };
+function device(owner: string, cached?: Stored) {
+  let status: (value: string) => void;
+  let event: (payload: Message) => void;
+  let connected = false;
+  let view: View;
+  let dropResponse = false;
+  const stream = {
+    on(name: string, options: object, receive: typeof event) {
+      expect(name).toBe("postgres_changes");
+      expect(options).toMatchObject({ event: "UPDATE", table: "profiles", filter: "user_id=eq." + owner });
+      event = receive;
+      return stream;
+    },
+    subscribe(callback: typeof status) { status = callback; return stream; },
+  };
+  loadCache.mockResolvedValueOnce(cached);
+  browserClient.mockReturnValueOnce({
+    auth: {
+      getUser: () => ({ data: { user: { id: owner, email_confirmed_at: "2026-01-01" } } }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+    },
+    channel: () => stream,
+    removeChannel() { connected = false; },
+    async rpc(name: string, args: Record<string, unknown>) {
+      const read = name === "olive_read_v2";
+      if (!read && name !== "olive_commit_v2") throw new Error("Unexpected endpoint");
+      const result = await db.query<{ value: { status?: string; revision: number } }>(
+        read ? "select public.olive_read_v2($1,$2,$3,$4) as value"
+          : "select public.olive_commit_v2($1,$2,$3,$4,$5::text[]) as value",
+        read ? [args.p_since, args.p_owner, args.p_device, args.p_alerts]
+          : [args.p_owner, args.p_revision, args.p_operation, JSON.stringify(args.p_record), args.p_fields],
+      );
+      const data = result.rows[0]!.value;
+      if (data.status === "ok") {
+        for (const peer of connections) peer.receive({ new: { user_id: owner, revision: data.revision } });
+        if (dropResponse) { dropResponse = false; throw new Error("Response lost"); }
+      }
+      return { data, status: 200 };
+    },
+  });
+  const sync = new AccountSync(owner, (next) => { view = next; });
+  return {
+    sync,
+    get data() { return view.data!; },
+    get view() { return view; },
+    receive(message: Message) { if (connected) event(message); },
+    loseNextResponse() { dropResponse = true; },
+    connect(active = true) {
+      connected = active;
+      status(active ? "SUBSCRIBED" : "CHANNEL_ERROR");
+    },
+  };
+}
+
+async function peer(owner: string, cached?: Stored) {
+  const client = device(owner, cached);
+  connections.add(client);
+  await client.sync.start(true);
+  expect(client.view.status).toBe("synced");
+  return client;
+}
+
+const reached = (check: () => void) => vi.waitFor(check, { timeout: 3000, interval: 12 });
+
+it("catches subscription gaps and synchronizes settings, work and floating preferences both ways", async () => {
+  const owner = await account();
+  const desktop = await peer(owner);
+  const web = await peer(owner);
+  desktop.connect();
+  const day = "2026-10-01";
+  const habit = { id: crypto.randomUUID(), title: "Read", since: day, days: [4], target: 1, checks: [], rest: [] };
+  const task = { ...newTask("Read chapter", day), habits: [habit.id] };
+  const prefs: Partial<Data> = {
+    palette: "ocean", theme: "system", language: "ar-EG", daily: 80, home: "focus",
+    audio: { ...quiet, short: "wood", volume: 45 }, floatingDisplay: "expanded", shortcuts: true,
+    alertDevice: desktop.view.device, notifications: true,
+    goals: [{ id: crypto.randomUUID(), title: "Study", due: day, done: false,
+      milestones: [{ id: crypto.randomUUID(), title: "Draft", done: false }] }],
+    habits: [habit], tasks: [task], inbox: [{ id: crypto.randomUUID(), title: "Outline" }],
+    layouts: { desktop: [...defaultLayout].reverse(), phone: defaultLayout },
+    blocks: [{ id: crypto.randomUUID(), title: "Read", from: 1000, to: 10000, taskId: task.id }],
+    reviews: { "week-2026-10-01": "Read daily" }, companion: "Olive",
+  };
+  desktop.sync.update(prefs);
+  await reached(() => expect(desktop.view.status).toBe("synced"));
+  expect(desktop.data.tasks).toHaveLength(1);
+  expect(web.data.tasks).toHaveLength(0);
+  web.connect();
+  await reached(() => expect(web.data).toMatchObject({ ...prefs, notifications: false }));
+  expect(web.view.device).not.toEqual(desktop.view.device);
+  const old = await peer(owner, { owner, base: emptyData(), revision: 1, queue: [] });
+  expect(old.data.floatingDisplay).toBe("expanded");
+  web.sync.update({ theme: "dark", floatingDisplay: "minimal", alertDevice: web.view.device });
+  await reached(() => expect(desktop.data).toMatchObject({
+    theme: "dark", floatingDisplay: "minimal", notifications: true, alertDevice: web.view.device,
+  }));
+  desktop.connect(false);
+  web.sync.update({ palette: "sakura" });
+  await reached(() => expect(web.view.status).toBe("synced"));
+  expect(desktop.data.palette).toBe("ocean");
+  desktop.connect();
+  await reached(() => expect(desktop.data.palette).toBe("sakura"));
+  expect(desktop.view.pending).toBe(false);
+});
+
+it("rebases an offline desktop change over web edits and flags a true conflict", async () => {
+  const owner = await account();
+  const web = await peer(owner);
+  const desktop = await peer(owner);
+  vi.stubGlobal("navigator", { onLine: false });
+  desktop.sync.update({ theme: "dark", audio: { ...quiet, focus: "zen" } });
+  expect(desktop.view.status).toBe("offline");
+  vi.stubGlobal("navigator", { onLine: true });
+  web.sync.update({ palette: "mint", audio: { ...quiet, short: "wood" } });
+  await reached(() => expect(web.view.status).toBe("synced"));
+  await desktop.sync.retry();
+  expect(desktop.view.status).toBe("synced");
+  await web.sync.sync();
+  expect(web.data).toMatchObject({ palette: "mint", theme: "dark", audio: { focus: "zen", short: "wood" } });
+  expect(web.data).toEqual(desktop.data);
+  web.sync.update({ daily: 30 });
+  await reached(() => expect(web.view.status).toBe("synced"));
+  desktop.sync.update({ daily: 60 });
+  await reached(() => expect(desktop.view.status).toBe("conflict"));
+  expect(desktop.data.daily).toBe(60);
+  expect(desktop.view.remote?.record?.daily).toBe(30);
+  desktop.sync.resolve("server");
+  await reached(() => expect(desktop.view.status).toBe("synced"));
+  expect(desktop.data.daily).toBe(30);
+});
+
+it.each(["flowtime", "stopwatch"] as const)("keeps %s running while another device edits settings", async (mode) => {
+  const owner = await account();
+  const web = await peer(owner);
+  const desktop = await peer(owner);
+  web.connect();
+  desktop.connect();
+  const t = Date.UTC(2026, 9, 8, 9);
+  const profile = { ...desktop.data.profile, mode, style: "digital" as const };
+  desktop.sync.update({ profile, ...startFocus({ ...desktop.data, profile }, null, t) });
+  await reached(() => expect(web.data.clock?.mode).toBe(mode));
+  const active = web.data.clock;
+  web.sync.update({ palette: "lavender", floatingDisplay: "compact", daily: 100 });
+  await reached(() => expect(desktop.data.floatingDisplay).toBe("compact"));
+  expect(desktop.data.clock).toEqual(active);
+  expect(desktop.data.profile).toEqual(profile);
+  web.sync.update(finishFocus(web.data, t + 10 * minute));
+  await reached(() => expect(desktop.data.history).toHaveLength(1));
+  expect(totalTime(desktop.data.history[0]!.intervals)).toBe(10 * minute);
+  expect(desktop.data.clock).toBeNull();
+  expect(desktop.data.suggestion).toBe(mode === "flowtime" ? 2 : 0);
+});
+
+it("replays a lost finish and synchronizes pauses, a break and rewards without double credit", async () => {
+  const owner = await account();
+  const web = await peer(owner);
+  const desktop = await peer(owner);
+  web.connect();
+  desktop.connect();
+  const t = Date.UTC(2026, 9, 12, 10);
+  const appearance = { palette: "mint", theme: "dark", locale: "en" } as const;
+  web.sync.update(startFocus(web.data, null, t));
+  await reached(() => expect(desktop.data.clock?.since).toBe(t));
+  const id = desktop.data.clock!.id;
+  const snapshot = timerView(desktop.data, t + minute, appearance);
+  desktop.sync.update(timerCommand(desktop.data, snapshot.revision, "pause", t + minute)!);
+  await reached(() => expect(web.data.clock?.since).toBeNull());
+  expect(timerCommand(web.data, snapshot.revision, "pause", t + 2 * minute)).toBeUndefined();
+  const paused = timerView(web.data, t + 3 * minute, appearance);
+  web.sync.update(timerCommand(web.data, paused.revision, "resume", t + 3 * minute)!);
+  await reached(() => expect(desktop.data.clock?.since).toBe(t + 3 * minute));
+  desktop.connect(false);
+  desktop.loseNextResponse();
+  desktop.sync.update(finishFocus(desktop.data, t + 27 * minute, true));
+  await reached(() => expect(desktop.view.status).toBe("error"));
+  await reached(() => expect(web.data.clock?.phase).toBe("break"));
+  await desktop.sync.retry();
+  expect(desktop.view.pending).toBe(false);
+  expect(web.data.history).toHaveLength(1);
+  expect(web.data.history[0]!.id).toBe(id);
+  expect(totalTime(web.data.history[0]!.intervals)).toBe(25 * minute);
+  expect(web.data.history).toEqual(desktop.data.history);
+  expect(rewardsFor(web.data)).toEqual(rewardsFor(desktop.data));
+  expect(web.data.clock).toEqual(desktop.data.clock);
+  expect(web.data.rounds).toBe(1);
+});

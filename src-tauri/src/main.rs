@@ -225,7 +225,7 @@ async fn configure(
 }
 
 #[tauri::command]
-async fn open_timer(window: WebviewWindow, display: String) -> HostResult<()> {
+async fn open_timer(window: WebviewWindow, display: String, resize_only: bool) -> HostResult<()> {
     dashboard(&window)?;
     let (width, height) = match display.as_str() {
         "minimal" => (220., 108.),
@@ -238,10 +238,13 @@ async fn open_timer(window: WebviewWindow, display: String) -> HostResult<()> {
         timer
             .set_size(LogicalSize::new(width, height))
             .map_err(|_| "Cannot resize")?;
+        if resize_only {
+            return Ok(());
+        }
         let _ = timer.unminimize();
         let _ = timer.show();
         let _ = timer.set_focus();
-    } else {
+    } else if !resize_only {
         WebviewWindowBuilder::new(app, "timer", WebviewUrl::App("floating.html".into()))
             .title("OlivePace")
             .inner_size(width, height)

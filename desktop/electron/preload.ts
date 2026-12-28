@@ -8,7 +8,7 @@ ipcRenderer.on("prepare-quit", () => {
 
 const host: DesktopHost = {
   configure: (options, save, locale) => ipcRenderer.invoke("configure", options, save, locale),
-  openTimer: (display) => ipcRenderer.invoke("open-timer", display),
+  openTimer: (display, resizeOnly = false) => ipcRenderer.invoke("open-timer", display, resizeOnly),
   closeTimer: () => ipcRenderer.send("close-timer"),
   status: (text) => ipcRenderer.send("timer-status", text),
   onShortcut: (handle) => {

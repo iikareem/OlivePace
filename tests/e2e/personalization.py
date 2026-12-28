@@ -191,6 +191,36 @@ class Personalization(Workspace):
         self.d.switch_to.window(first)
         print("PASS  One real boundary sound across two tabs, zero retained and no stale cue")
 
+    def display_sync(self):
+        """UI only. The database suite exercises independent account controllers."""
+        self.go("focus")
+        self.click("Start focus")
+        clock = self.state("data.clock")
+        first = self.d.current_window_handle
+        for index in range(2):
+            if index:
+                self.d.switch_to.new_window("tab")
+                self.d.get(self.url + "#focus")
+            self.d.execute_script("Object.defineProperty(window,'documentPictureInPicture',{value:undefined})")
+            self.press(self.css("button[aria-label='Floating timer']"))
+            self.css(".float-panel")
+        second = self.d.current_window_handle
+        for tab, peer, value in ((second, first, "expanded"), (first, second, "minimal")):
+            self.d.switch_to.window(tab)
+            Select(self.css(".float-controls select")).select_by_value(value)
+            self.d.switch_to.window(peer)
+            self.css(f".float-face[data-display={value}]")
+            assert self.state("data.clock") == clock, "Changing display reset the clock"
+        self.css("[aria-label='Close floating timer']").click()
+        self.d.switch_to.window(first)
+        Select(self.css(".float-controls select")).select_by_value("compact")
+        self.d.switch_to.window(second)
+        self.wait.until(lambda _: self.state("data.floatingDisplay==='compact'"))
+        assert not self.d.find_elements(By.CSS_SELECTOR, ".float-panel"), "Remote change reopened closed window"
+        self.d.close()
+        self.d.switch_to.window(first)
+        print("PASS  Shared display changes kept the session and respected a closed floating timer")
+
     def pip(self):
         self.go("focus")
         self.css("input[name=theme][value=dark]").click()
@@ -296,7 +326,7 @@ class Personalization(Workspace):
 
 
 def verify(driver, port):
-    for case in sys.argv[1:] or ("themes", "sound", "delivery", "pip", "fallback"):
+    for case in sys.argv[1:] or ("themes", "sound", "delivery", "pip", "fallback", "display_sync"):
         work = Personalization(driver, port)
         getattr(work, case)()
         driver.execute_script("localStorage.removeItem('olivepace:preview:v1')")

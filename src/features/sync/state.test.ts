@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { recurring } from "../planning/planning";
 import { emptyData, newTask } from "../workspace/model";
 import { autoAdvance, startFocus } from "../focus/actions";
+import { quiet } from "../focus/sounds";
 import {
   acknowledge,
   enqueue,
@@ -15,6 +16,38 @@ import {
 } from "./state";
 
 const fresh = (): Stored => ({ owner: "demo", revision: 0, base: emptyData(), queue: [] });
+it("merges simultaneous settings edits across web and desktop and keeps a conflicting choice for review", () => {
+  const cache = fresh();
+  cache.base.audio = quiet;
+  cache.base.alertDevice = crypto.randomUUID();
+  const device = crypto.randomUUID();
+  const web = enqueue(cache, { daily: 45, home: "today", rewards: "minimal", audio: { ...quiet, short: "wood" },
+    alertDevice: cache.base.alertDevice, theme: "dark" });
+  const remote = {
+    owner: cache.owner, revision: 1, serverMs: 0,
+    record: { ...cache.base, home: "focus" as const, audio: { ...quiet, volume: 35 }, alertDevice: device,
+      theme: "dark" as const, floatingDisplay: "minimal" as const },
+  };
+  const result = reconcile(web, remote)!;
+  expect(materialize(result)).toMatchObject({
+    home: "focus", daily: 45, audio: { short: "wood", volume: 35 }, alertDevice: device,
+    theme: "dark", floatingDisplay: "minimal",
+  });
+  expect(commitPayload(result, onlyFirst(result)).p_fields?.sort()).toEqual(["audio", "daily"]);
+  expect(reconcile(enqueue(cache, { theme: "dark" }), remote)?.queue).toHaveLength(0);
+  expect(reconcile(enqueue(cache, { theme: "light" }), remote)).toBeNull();
+  expect(reconcile(enqueue(cache, { audio: { ...quiet, volume: 5 } }), remote)).toBeNull();
+});
+
+it("preserves unrelated queued edits when two devices initialize the same settings", () => {
+  const cache = fresh();
+  const web = enqueue(enqueue(cache, { language: "en", theme: "system" }), { palette: "lavender" });
+  const server = { ...cache.base, language: "en" as const, theme: "system" as const, daily: 120 };
+  const next = reconcile(web, { owner: cache.owner, revision: 1, record: server, serverMs: 0 })!;
+  expect(next.queue).toHaveLength(1);
+  expect(next.queue[0]?.id).toBe(web.queue[1]?.id);
+  expect(materialize(next)).toMatchObject({ palette: "lavender", daily: 120, language: "en" });
+});
 it("keeps operations in order, preserving later changes on acknowledgement", () => {
   const a = enqueue(fresh(), { daily: 50 });
   const b = enqueue(a, { daily: 90 });

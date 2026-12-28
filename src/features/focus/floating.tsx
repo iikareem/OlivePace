@@ -10,12 +10,11 @@ import { timerCommand, timerView, windowSizes, type Display, type TimerCommand }
 
 type Pip = { requestWindow: (size: { width: number; height: number }) => Promise<Window> };
 const modeKey = "olivepace:floating:v1";
-function savedDisplay(): Display {
+function savedDisplay(): Display | undefined {
   try {
     const value = localStorage.getItem(modeKey);
-    if (value === "expanded" || value === "minimal") return value;
+    if (value === "expanded" || value === "minimal" || value === "compact") return value;
   } catch { /* Storage is optional. */ }
-  return "compact";
 }
 
 function copyStyles(doc: Document) {
@@ -48,12 +47,20 @@ function drag(event: PointerEvent<HTMLButtonElement>) {
 
 export function useFloating(screen: Omit<Screen, "floatTimer" | "detached">, refresh: (now: number) => void) {
   const { data, locale, theme, palette, now, update } = screen;
-  const [display, setDisplay] = useState(savedDisplay);
+  const [legacyDisplay] = useState(savedDisplay);
+  const display = data.floatingDisplay ?? legacyDisplay ?? "compact";
   const [host, setHost] = useState<Window | "panel" | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const pending = useRef(false);
   const alive = useRef(false);
   const pip = host === "panel" ? null : host;
+
+  useLayoutEffect(() => {
+    const { width, height } = windowSizes[display];
+    try { pip?.resizeTo(width, height); } catch { /* Some browsers only allow manual resizing. */ }
+    // A change from another device must never open or focus a closed timer.
+    void desktopHost()?.openTimer(display, true).catch(() => {});
+  }, [display, pip]);
 
   useEffect(() => {
     alive.current = true;
@@ -101,6 +108,8 @@ export function useFloating(screen: Omit<Screen, "floatTimer" | "detached">, ref
       else panel.current?.querySelector("select")?.focus();
       return;
     }
+    // Migrate a previous local choice only when the owner uses this timer.
+    if (!data.floatingDisplay && legacyDisplay) update({ floatingDisplay: legacyDisplay });
     const desktop = desktopHost();
     if (desktop && window.BroadcastChannel) {
       pending.current = true;
@@ -126,10 +135,7 @@ export function useFloating(screen: Omit<Screen, "floatTimer" | "detached">, ref
     }
   };
   const change = (value: Display) => {
-    setDisplay(value);
-    try { localStorage.setItem(modeKey, value); } catch { /* Keep the choice in memory. */ }
-    const { width, height } = windowSizes[value];
-    try { pip?.resizeTo(width, height); } catch { /* User resizing remains available. */ }
+    if (value !== data.floatingDisplay) update({ floatingDisplay: value });
   };
   const view = timerView(data, now, { locale, theme, palette });
   useNativeTimer(screen, view, display, open, change);

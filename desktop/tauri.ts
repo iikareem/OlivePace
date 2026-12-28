@@ -9,7 +9,7 @@ function subscribe<T>(event: string, receive: (value: T) => void) {
 
 const host: DesktopHost = {
   configure: (options, save, locale) => invoke("configure", { options, save, locale }),
-  openTimer: (display) => invoke("open_timer", { display }),
+  openTimer: (display, resizeOnly = false) => invoke("open_timer", { display, resizeOnly }),
   closeTimer: () => { void invoke("close_timer"); },
   status: (text) => { void invoke("timer_status", { text }); },
   onShortcut: (handle) => subscribe<Shortcut>("shortcut", handle),

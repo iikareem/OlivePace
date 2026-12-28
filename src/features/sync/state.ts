@@ -1,6 +1,7 @@
 import { equivalent } from "../workspace/changes";
 import { restorableItems } from "../data/backup";
 import { dataSchema } from "../data/schema";
+import { quiet } from "../focus/sounds";
 import type { Data } from "../workspace/model";
 
 export type Remote = { owner: string; revision: number; record: Data | null; serverMs: number };
@@ -19,6 +20,7 @@ export type Stored = {
   alerts?: boolean;
   device?: string;
   rejected?: boolean;
+  format?: 2;
 };
 
 export function materialize(cache: Stored): Data {
@@ -90,6 +92,44 @@ export function acknowledge(cache: Stored, id: string, revision: number): Stored
   return { ...cache, revision, base, queue: cache.queue.slice(1) };
 }
 
+// A form can submit more than the fields the user actually edited. Merge at
+// the control level for independent settings, never for a clock or its history.
+const preferences = new Set<keyof Data>([
+  "language", "theme", "palette", "floatingDisplay", "zone", "weekLocale", "daily",
+  "home", "rewards", "shortcuts", "alertDevice", "audio", "layouts",
+]);
+
+function mergeControls<T extends object>(before: T, local: T, remote: T): T | null {
+  const result = { ...remote };
+  const fields = new Set([...Object.keys(before), ...Object.keys(local)] as (keyof T)[]);
+  for (const key of fields) {
+    if (equivalent(before[key], local[key])) continue;
+    if (!equivalent(remote[key], before[key]) && !equivalent(remote[key], local[key])) return null;
+    result[key] = local[key];
+  }
+  return result;
+}
+
+function rebasePreferences(patch: Partial<Data>, before: Data, remote: Data) {
+  for (const key of Object.keys(patch) as (keyof Data)[]) {
+    if (!preferences.has(key)) continue;
+    if (equivalent(patch[key], before[key]) || equivalent(patch[key], remote[key])) {
+      delete patch[key];
+    } else if (!equivalent(before[key], remote[key])) {
+      if (key === "audio" && patch.audio && remote.audio) {
+        const audio = mergeControls(before.audio ?? quiet, patch.audio, remote.audio);
+        if (!audio) return false;
+        patch.audio = audio;
+      } else if (key === "layouts" && patch.layouts && remote.layouts) {
+        const layouts = mergeControls(before.layouts ?? {}, patch.layouts, remote.layouts);
+        if (!layouts) return false;
+        patch.layouts = layouts;
+      } else return false;
+    }
+  }
+  return true;
+}
+
 // Concurrent edits to unrelated fields can safely commute. A timer, its
 // intervals and the finish effects always travel in the same transaction.
 export function reconcile(cache: Stored, remote: Remote): Stored | null {
@@ -154,15 +194,22 @@ export function reconcile(cache: Stored, remote: Remote): Stored | null {
     changed.add("history");
   }
   for (const field of changed) {
-    if (!equivalent(cache.base[field], remote.record[field])) return null;
+    if (!preferences.has(field) && !equivalent(cache.base[field], remote.record[field])) return null;
   }
   let previous = remote.record;
+  let original = cache.base;
+  const queue: Pending[] = [];
   for (const op of cache.queue) {
-    const next = { ...previous, ...op.patch };
+    const patch = { ...op.patch };
+    if (!rebasePreferences(patch, original, previous)) return null;
+    original = { ...original, ...op.patch };
+    if (!Object.keys(patch).length) continue;
+    const next = { ...previous, ...patch };
     if (!compatible(previous, next)) return null;
+    queue.push({ ...op, patch });
     previous = next;
   }
-  return { ...cache, base: remote.record, revision: remote.revision };
+  return { ...cache, base: remote.record, revision: remote.revision, queue };
 }
 
 export function resolveConflict(cache: Stored, remote: Remote, version: "server" | "local") {
@@ -174,6 +221,7 @@ export function resolveConflict(cache: Stored, remote: Remote, version: "server"
     queue: [],
     device: cache.device,
     alerts: cache.alerts,
+    format: cache.format,
   };
   if (version === "server") return accepted;
   const local = stageChange(accepted, materialize(cache), true);

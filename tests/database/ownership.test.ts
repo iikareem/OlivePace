@@ -1,5 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { migrations, prepareDatabase } from "./fixture";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { purchase, rewardsFor } from "../../src/features/garden/rewards";
 import { quiet } from "../../src/features/focus/sounds";
@@ -22,29 +23,11 @@ import { emptyData, newTask } from "../../src/features/workspace/model";
 const db = new PGlite();
 const a = "11000000-0000-4000-8000-000000000001";
 const b = "22000000-0000-4000-8000-000000000002";
-const migrations = readdirSync("supabase/migrations")
-  .filter((file) => file.endsWith(".sql"))
-  .sort()
-  .map((file) => readFileSync("supabase/migrations/" + file, "utf8"));
 async function impersonate(owner: string) {
   await db.query("select set_config('request.jwt.claim.sub',$1,false)", [owner]);
 }
 
-beforeAll(async () => {
-  // Disposable database fixture supplies the Auth schema, never a login endpoint.
-  await db.exec(`
-    create role anon nologin;
-    create role authenticated nologin;
-    create schema auth;
-    create publication supabase_realtime;
-    create table auth.users(id uuid primary key,email_confirmed_at timestamptz);
-    create function auth.uid() returns uuid language sql stable as $$
-      select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid
-    $$;
-    grant usage on schema auth to authenticated;
-  `);
-  for (const sql of migrations) await db.exec(sql);
-}, 30000);
+beforeAll(() => prepareDatabase(db), 30000);
 afterAll(async () => db.close());
 
 it("checks publication, trigger and RLS catalogs and detects removed protection", async () => {
@@ -333,6 +316,40 @@ it("round-trips palette, sound and a stable session recipient between device rea
   expect(b.alertDevice).toBe(other);
   expect(boundaryKey(b.clock!, other)).toBeNull();
   expect(b.clock).toEqual(a.clock);
+});
+
+it("shares the floating display without breaking installed clients or replaying a change", async () => {
+  const owner = await newOwner();
+  const change = crypto.randomUUID();
+  const sql = "select public.olive_commit_v2($1,$2,$3,$4,$5::text[]) as result";
+  const get = async (id = owner, since = -1) => (await db.query<{value: {record: unknown}}>(
+    "select public.olive_read_v2($1,$2,$3,null) as value", [since, id, crypto.randomUUID()],
+  )).rows[0]!.value.record;
+  const set = (revision: number, mode: string, op = crypto.randomUUID()) =>
+    db.query(sql, [owner, revision, op, { floatingDisplay: mode }, ["floatingDisplay"]]);
+  await save(owner, 0, crypto.randomUUID(), emptyData());
+  await set(1, "expanded", change);
+  expect(await get()).toMatchObject({ floatingDisplay: "expanded" });
+  expect(await get(owner, 2)).toBeNull();
+  expect((await read()).record).not.toHaveProperty("floatingDisplay");
+  await db.query("select public.olive_commit($1,2,$2,$3,$4::text[])", [
+    owner, crypto.randomUUID(), { daily: 45 }, ["daily"],
+  ]);
+  expect(await get()).toMatchObject({ floatingDisplay: "expanded", daily: 45 });
+  await set(3, "minimal");
+  expect((await set(1, "expanded", change)).rows[0]).toMatchObject({ result: { status: "replay" } });
+  expect((await set(2, "compact")).rows[0]).toMatchObject({ result: { status: "conflict" } });
+  await expect(set(4, "unrecognized")).rejects.toThrow();
+  await expect(db.query(sql, [owner, 4, crypto.randomUUID(), { floatingDisplay: "compact" }, ["daily"]]))
+    .rejects.toThrow();
+  await expect(get(a)).rejects.toThrow("Account mismatch");
+  await expect(db.query(sql, [a, 4, crypto.randomUUID(), {}, []])).rejects.toThrow("Account mismatch");
+  expect(await get()).toMatchObject({ floatingDisplay: "minimal", daily: 45 });
+  expect((await read()).revision).toBe(4);
+  await db.exec("set role anon");
+  await expect(get()).rejects.toThrow();
+  await expect(set(4, "compact")).rejects.toThrow();
+  await db.exec("reset role");
 });
 
 it("rehearses rollback of an interrupted upgrade without touching auth identities", async () => {
