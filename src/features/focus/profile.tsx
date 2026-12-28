@@ -215,17 +215,7 @@ export function ProfileEditor({ screen, close }: { screen: Screen; close: () => 
                 type="color"
                 defaultValue={draft.accent || undefined}
                 style={{ color: "var(--color-primary)" }}
-                ref={(field) => {
-                  if (!field) return;
-                  if (draft.accent) field.value = draft.accent;
-                  else {
-                    const canvas = document.createElement("canvas").getContext("2d");
-                    if (canvas) {
-                      canvas.fillStyle = getComputedStyle(field).color;
-                      field.value = canvas.fillStyle;
-                    }
-                  }
-                }
+                ref={swatch}
                 onChange={(e) => set({ ...draft, accent: e.target.value })}
               />
             </label>
