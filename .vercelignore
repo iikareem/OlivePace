@@ -39,5 +39,10 @@ supabase/.branches/
 **/__pycache__/
 *.log
 artifacts/
+# Desktop tests import the native client, which is absent from a web build.
+tests/
+**/*.test.ts
+scripts/*.py
+supabase/migrations/
 desktop/
 src-tauri/
