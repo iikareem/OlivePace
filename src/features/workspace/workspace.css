@@ -792,7 +792,7 @@
 .hour-chart {
   display: grid;
   align-items: end;
-  grid-template-columns: repeat(24, 1fr);
+  grid-template-columns: repeat(24, minmax(24px, 1fr));
   gap: 2px;
   margin-block: 20px 8px;
   overflow: auto;

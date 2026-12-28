@@ -1,0 +1,7 @@
+.env*
+.olivepace/
+.venv/
+.superpowers/
+supabase/.temp/
+**/__pycache__/
+*.log

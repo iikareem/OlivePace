@@ -1,6 +1,6 @@
 # OlivePace delivery roadmap
 
-Mark a checkbox complete only after its acceptance check passes. Continue independent application work when a hosted service or external verification is pending. Record partial work and evidence in [Progress](PROGRESS.md). A preview is a test environment. Public launch is M8 and requires authorization.
+Mark a checkbox complete only after its acceptance check passes. Continue independent application work when a hosted service or external verification is pending. Record partial work and evidence in [Progress](PROGRESS.md). A preview is a test environment. Public launch is M8 and requires authorization. Use the [setup runner and approval checklist](SETUP.md) for outstanding provider and device checks.
 
 [Requirements](PRD.md) · [Interface](DESIGN.md) · [Engineering](ARCHITECTURE.md) · [Schema](DATABASE.md)
 
@@ -60,7 +60,7 @@ Covers G1. Keep rules configurable. Starting values below are proposals.
 Completes A2 and U1. Test offline writes in each earlier milestone as they land.
 
 - [ ] **M8.1** Verify install, updates, offline restart, reconnect, conflicts and account isolation across desktop and phone. Ship a CSV history export and versioned JSON backup and restore. Preview imports, remap ownership to the signed-in user and prevent duplicates. Test restore and confirmed account deletion using synthetic data.
-- [ ] **M8.2** Run the full test suite, accessibility and RTL review, slow-network checks and a migration rollback rehearsal. Resolve failures or record the affected release gate as blocked.
+- [x] **M8.2** Run the full test suite, accessibility and RTL review, slow-network checks and a migration rollback rehearsal. Resolve failures or record the affected release gate as blocked. [Local verification passed](PROGRESS.md#verification). Hosted access, device and manual release checks remain open under M1.2, M1.3, M2.2, M4.2, M8.1 and M8.3.
 - [ ] **M8.3** Confirm the owner's license choice, asset permissions, privacy notes, deployment instructions and free-plan limits. Deploy production when authorized. Retest login, data isolation and the two-device journey. Record the live URL and release revision.
 
 **After launch.** Use real feedback before expanding the backlog. Revisit optional AI productivity analysis and summaries, personalized scheduling, task breakdown and weekly recommendations under the [consent and cost rules](PRD.md#release-boundaries). Consider deeper garden interactions, environmental effects and larger asset libraries separately.

@@ -212,6 +212,9 @@ export function Habits({ screen }: { screen: Screen }) {
                     const manual = habit.checks.includes(date);
                     const canCheck = scheduled(habit, date);
                     const d = new Date(date + "T12:00");
+                    const weekday = d.toLocaleDateString(locale, { weekday: "narrow" });
+                    const number = d.toLocaleDateString(locale, { day: "numeric" });
+                    const month = d.toLocaleDateString(locale, { month: "long", year: "numeric" });
                     const title = linked
                       ? manual
                         ? t(
@@ -226,7 +229,6 @@ export function Habits({ screen }: { screen: Screen }) {
                       <button
                         key={date}
                         title={title}
-                        aria-label={dateLabel(date) + " " + title}
                         aria-pressed={done}
                         disabled={date > day || (!canCheck && !done)}
                         onClick={() =>
@@ -238,14 +240,18 @@ export function Habits({ screen }: { screen: Screen }) {
                           })
                         }
                       >
-                        <small>{d.toLocaleDateString(locale, { weekday: "narrow" })}</small>
+                        <small>{weekday} </small>
                         {done ? (
                           <Check size={18} />
                         ) : canCheck ? (
-                          d.toLocaleDateString(locale, { day: "numeric" })
+                          number
                         ) : (
                           <Minus size={16} />
                         )}
+                        <span className="sr-only">
+                          {done || !canCheck ? number : ""} {month}
+                          {linked || !canCheck ? ", " + title : ""}
+                        </span>
                       </button>
                     );
                   })}

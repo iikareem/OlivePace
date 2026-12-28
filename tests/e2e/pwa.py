@@ -51,6 +51,32 @@ def production_checks(driver, port, server):
     assert "/offline" in paths and any(p.startswith("/_next/static/") for p in paths)
     assert all(p.startswith("/_next/static/") or p in {"/offline", "/manifest.webmanifest"}
                or p.endswith((".png", ".svg", ".webp")) for p in paths), "Unexpected cache entry"
+    driver.delete_network_conditions()
+    errors = driver.execute_cdp_cmd("Page.getInstallabilityErrors", {})["installabilityErrors"]
+    assert not errors, "Installability: " + ", ".join(e["errorId"] for e in errors)
+    # Use a second script URL on this disposable origin. An open client must
+    # retain its current controller until the last app page releases it.
+    waiting = driver.execute_async_script("""
+        const done=arguments[arguments.length-1];
+        navigator.serviceWorker.register('/sw.js?upgrade=1',{scope:'/',updateViaCache:'none'})
+          .then(r=>{
+            const worker=r.installing||r.waiting;
+            if (!worker) return done(false);
+            const check=()=>{
+              if(worker.state==='installed')done(!navigator.serviceWorker.controller.scriptURL.includes('upgrade=1'));
+              if(['activating','activated','redundant'].includes(worker.state))done(false);
+            };
+            worker.addEventListener('statechange',check);
+            check();
+          }).catch(()=>done(false));
+    """)
+    assert waiting, "A worker update did not wait for the open workspace"
+    driver.get("about:blank")
+    driver.get(origin + "/manifest.webmanifest")
+    wait.until(lambda d: d.execute_script(
+        "return navigator.serviceWorker.controller?.scriptURL.endsWith('?upgrade=1')"),
+        "Waiting worker was not activated when the last app page closed")
+    print("PASS  Chrome installability and waiting worker activation on loopback")
     # Network emulation applies to this tab, not necessarily its worker.
     # Stop our disposable server so worker fetches also see a real outage.
     server.terminate()

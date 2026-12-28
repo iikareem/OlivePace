@@ -1,5 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { purchase, rewardsFor } from "../../src/features/garden/rewards";
 import { finishFocus, startFocus } from "../../src/features/focus/actions";
@@ -20,9 +20,10 @@ import { emptyData, newTask } from "../../src/features/workspace/model";
 const db = new PGlite();
 const a = "11000000-0000-4000-8000-000000000001";
 const b = "22000000-0000-4000-8000-000000000002";
-const migrations = ["0001_identity", "0002_workspace", "0003_account", "0004_rewards"].map((file) =>
-  readFileSync("supabase/migrations/" + file + ".sql", "utf8"),
-);
+const migrations = readdirSync("supabase/migrations")
+  .filter((file) => file.endsWith(".sql"))
+  .sort()
+  .map((file) => readFileSync("supabase/migrations/" + file, "utf8"));
 async function impersonate(owner: string) {
   await db.query("select set_config('request.jwt.claim.sub',$1,false)", [owner]);
 }
@@ -33,6 +34,7 @@ beforeAll(async () => {
     create role anon nologin;
     create role authenticated nologin;
     create schema auth;
+    create publication supabase_realtime;
     create table auth.users(id uuid primary key,email_confirmed_at timestamptz);
     create function auth.uid() returns uuid language sql stable as $$
       select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid
@@ -42,6 +44,22 @@ beforeAll(async () => {
   for (const sql of migrations) await db.exec(sql);
 }, 30000);
 afterAll(async () => db.close());
+
+it("checks publication, trigger and RLS catalogs and detects removed protection", async () => {
+  const query = readFileSync("tests/database/readiness.sql", "utf8");
+  const inspect = async () => (await db.query(query)).rows[0];
+  expect(await inspect()).toEqual({
+    private_rls: true, profile_rls: true, profile_trigger: true, rpc_grants: true, realtime: true,
+  });
+  await db.exec("begin");
+  try {
+    await db.exec("alter table olivepace.tasks disable row level security");
+    expect(await inspect()).toMatchObject({ private_rls: false });
+  } finally {
+    await db.exec("rollback");
+  }
+  expect(await inspect()).toMatchObject({ private_rls: true });
+});
 
 it("creates exactly one profile per confirmed ID and denies anonymous or cross-account access", async () => {
   await db.exec("reset role");
