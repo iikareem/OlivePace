@@ -1,53 +1,134 @@
-# OlivePace
+<p align="center">
+  <img src="public/olivepace.svg" width="64" height="64" alt="">
+</p>
 
-**Grow at your own pace.**
+<h1 align="center">OlivePace</h1>
 
-OlivePace is a free productivity PWA in development. Choose English or Egyptian Arabic. Settings offers nine free palettes, starting with OlivePace Classic, with System, Light or Dark appearance. Local storage and cookies remember display preferences. Signed-in changes sync with the workspace. See [desktop builds and limitations](DESKTOP.md).
+<p align="center"><strong>Grow at your own pace.</strong></p>
 
-Use [the development workspace](http://127.0.0.1:3000/preview) for an interactive preview with isolated sample data. No account or environment file is required. Production builds reject `/preview`. Signed-out requests to `/today` redirect to `/sign-in`.
+<p align="center">
+  A free, open-source productivity app that connects focused work with tasks, habits, and long-term goals.
+  <br>
+  Install it as a PWA on your phone or desktop. Use it in English or Egyptian Arabic.
+</p>
+
+<p align="center">
+  <a href="https://olivepace.vercel.app/today">Web app</a> ·
+  <a href="#run-locally">Try without an account</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="LICENSE">MIT license</a>
+</p>
+
+[![OlivePace Classic in dark mode. Today shows a running Pomodoro, daily focus progress, a task list, and three habits.](docs/screenshots/today.png)](docs/screenshots/today.png)
+
+Start a timer for *Write the project introduction* on **Today**. Finish the session and OlivePace logs your focus time and checks off the linked habit, *Work on my portfolio*. The task stays open until you finish writing. Mark it complete to advance the goal, *Publish my portfolio*.
+
+The [hosted app](https://olivepace.vercel.app/today) requires sign-in. The [local preview](#run-locally) includes an interactive sample workspace and needs no credentials.
+
+## What you can do
+
+| Area | Capabilities |
+| --- | --- |
+| **Focus** | Choose Pomodoro, Stopwatch, or Flowtime. Set a daily target, see the estimated finish time, and pause or switch tasks without losing recorded time. |
+| **Plan** | Organize tasks with subtasks, categories, priorities, estimates, due dates, and recurrence. Schedule time blocks or capture an idea without leaving a session. |
+| **Build habits** | Pick active days, rest days, and weekly targets. Check in manually or let a linked focus session count toward a habit. |
+| **Reach goals** | Break a goal into milestones, connect related tasks, and track completion as work progresses. |
+| **Review your time** | Explore daily and hourly focus, compare estimates with actual time, and drill into tasks, categories, or activities. Write weekly and monthly reflections. |
+| **Grow a garden** | Earn optional rewards, unlock cosmetic items, and watch a companion react to focus, breaks, and achievements. Every productivity feature works with rewards off. |
+
+## Screenshots
+
+These screenshots come from the running development preview with synthetic data. Select an image to view it at full resolution.
+
+| Planning the day | Reviewing a month |
+| :---: | :---: |
+| [![Plan in light mode with a prioritized task list, calendar blocks, and quick capture.](docs/screenshots/plan.png)](docs/screenshots/plan.png) | [![Monthly Insights showing a daily heatmap, hourly chart, activity breakdown, and habit check-ins.](docs/screenshots/insights.png)](docs/screenshots/insights.png) |
+
+| Flowtime | Egyptian Arabic | Garden |
+| :---: | :---: | :---: |
+| [![A running Flowtime session on a phone with a soft morning grove background.](docs/screenshots/focus-mobile.png)](docs/screenshots/focus-mobile.png) | [![Today in Egyptian Arabic with right-to-left navigation and a running Pomodoro.](docs/screenshots/today-ar.png)](docs/screenshots/today-ar.png) | [![The optional olive grove, level progress, and companion on mobile.](docs/screenshots/garden-mobile.png)](docs/screenshots/garden-mobile.png) |
+
+## Focus and appearance
+
+- **Floating timer.** Open Minimal, Compact, or Expanded from Today or Focus. Document Picture-in-Picture keeps the timer above other windows in supported browsers. Elsewhere, a resizable panel stays inside the app. Closing it leaves the session running.
+- **Personalization.** Choose from nine free palettes, including OlivePace Classic, and Light, Dark, or System appearance. Switch between circular, digital, minimal, and progress-bar timers. Arrange desktop and mobile widgets independently or restore the default layout in Settings.
+- **Sound and notifications.** Preview six offline sounds or choose Silent separately for focus, short breaks, and long breaks. Set the volume, mute audio, or opt into ticking and ambient sound. Notification permission is separate from audio.
+
+<details>
+<summary>How alert delivery works</summary>
+
+Select **Use this device** in Settings to receive alerts there from the next phase. The chosen installation can play audio offline while the app runs. Other devices stay quiet if it disconnects. A browser gesture may be required to unlock sound. Background throttling, sleep, suspension, OS settings, and closing the app can prevent alerts. OlivePace skips stale cues when you return.
+
+</details>
+
+## Architecture
+
+OlivePace uses **Next.js App Router, React, strict TypeScript, and Tailwind CSS**. Supabase provides authentication, PostgreSQL, and Realtime. Serwist manages the PWA service worker.
+
+| Engineering decision | How it works |
+| --- | --- |
+| [One clock across views](src/features/focus) | The timer derives elapsed time from timestamps and active intervals. The dashboard, Focus view, and floating window share that state. Stale controls cannot finish a newer session. |
+| [Offline editing and recovery](src/features/sync) | IndexedDB stores an account-scoped cache and pending operations. Revision checks and operation IDs protect retries. Conflicting edits can be reviewed before choosing a version. |
+| [Account isolation](supabase/migrations) | Server-side session checks protect the private workspace. PostgreSQL row-level security and ownership checks restrict access to account data. |
+| [Shared desktop client](DESKTOP.md) | Tauri 2 and the Electron packaging fallback reuse the React workspace and timer. A local client entry keeps the web app’s server-side authentication intact. |
+
+**Project status.** The web app is in active development. Browser and database tests cover local workflows. Live multi-device sync, end-to-end sign-in, and native installer acceptance are still being verified. See the [roadmap](ROADMAP.md) and [verification record](PROGRESS.md).
 
 ## Run locally
 
-Use Node.js 24 LTS (pinned to 24.16.0 in [`.nvmrc`](.nvmrc)) and npm 11. From the repository root, run
+Use **Node.js 24** ([pinned version](.nvmrc)) and **npm 11**. From a checkout of the repository, run
 
 ```sh
 npm ci
 npm run dev -- --hostname 127.0.0.1
 ```
 
-Open [Today with sample data](http://127.0.0.1:3000/preview). Pick a task or start a timer without one. Use Plan to schedule tasks, Focus to edit sessions, and Settings to change the dashboard or export a backup. The preview persists only in this browser under `olivepace:preview:v1`.
-
-## Focus and appearance
-
-In **Settings**, select a palette independently of the layout. Use **Restore default layout** to recover the two desktop stacks. Changing color or mode keeps the current timer running. Use the floating timer button on Today or Focus for Minimal, Compact or Expanded. Closing that window leaves the session running. Browsers without Document Picture-in-Picture show a resizable panel inside the app.
-
-Use **Sounds & notifications** to preview the six synthesized cues or choose Silent per phase. Ticking starts off. Volume and global mute affect audio independently of notification permission. Select **Use this device** on the intended installation before the next phase. Only that installation can alert for that phase. Other installations stay quiet if the selected one goes offline. The selected device can still sound offline while the app is running. A browser gesture may be required to unlock audio. Background throttling, sleep, suspension, closed applications and OS settings can prevent alerts. Late cues are skipped.
+Open **[localhost preview](http://127.0.0.1:3000/preview)**. Start a timer, move a task into the focus queue, or change the palette in Settings. Sample data stays in this browser under `olivepace:preview:v1`. Production builds disable `/preview`.
 
 ## Account setup
 
-The private workspace at `/today` requires a verified account. Without configuration, sign-in actions stay disabled. The preview never supplies an identity to the private workspace.
+The private `/today` workspace requires a verified account. Without configuration, sign-in actions stay disabled. The development preview never supplies a private workspace identity.
 
-1. Follow the [setup and approval checklist](SETUP.md#one-owner-checklist) for an isolated Free Supabase project. Back up the target, review the [migrations](supabase/migrations) and the CLI dry run, then apply the approved plan through the runner. Keep migration history consistent. The disposable database tests rehearse rollback and reapplication.
-2. Copy `.env.example` to `.env.local` and replace only the public URL and publishable key. Restart the server after changing either value. Keep service-role keys, provider secrets and sender credentials out of the app.
-3. In the provider settings, configure a six-digit email code with expiry, resend limits and a verified sender. Enable Google with the Supabase callback and allow the exact app redirect, such as `http://127.0.0.1:3000/auth/callback`. Use the same hostname throughout the flow. Verify both methods reach one confirmed account.
-4. To test installation locally, use `npm run build` and `npm start -- --hostname 127.0.0.1 --port 3100`. Service workers run in production builds. After a successful online sign-in, the last verified account can reopen offline on that device. Close all tabs to activate a waiting update.
+<details>
+<summary>Configure Supabase and test the installable build</summary>
+
+1. Follow the [setup checklist](SETUP.md#one-owner-checklist) for an isolated Free Supabase project. Back up the target, review the [migrations](supabase/migrations) and CLI dry run, and apply only an approved plan. The local database tests rehearse rollback and reapplication.
+2. Copy `.env.example` to `.env.local` and set only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Restart the server after changes. Keep service-role keys, OAuth secrets, and mail credentials out of the client.
+3. Configure email OTP with six-digit codes, expiry, resend limits, and a verified sender. Enable Google with the Supabase callback and allow the exact web redirect, such as `http://127.0.0.1:3000/auth/callback`. Use the same hostname throughout the flow. Verify both methods reach one confirmed account.
+4. For a production-mode PWA test, run `npm run build` followed by `npm start -- --hostname 127.0.0.1 --port 3100`. Use the matching callback for port 3100. Service workers run in production builds. After an online sign-in, the last verified account can reopen offline on that device. Close all tabs to activate a waiting update.
+
+</details>
 
 ## Data and privacy
 
-Account records and pending edits are cached in IndexedDB per project and account. The worker caches only the public shell and assets. Sync uses the authenticated owner, a revision and retriable operation IDs. Download drafts before choosing a conflicting version or signing out with pending edits. Sign-out clears that account’s device cache. Confirmed account deletion removes the Auth user and associated records in the database. Copies exported to disk remain with the user.
+The service worker caches the public shell and assets. Private workspace data and pending edits stay in an IndexedDB cache scoped to the project and account. Sign-out clears that account’s device cache. Save a backup before resolving conflicts or signing out with pending edits.
 
-The JSON backup is a versioned snapshot. Restore previews its contents, pauses the timer, and replaces the current workspace only after confirmation. The CSV export contains focus intervals. Neither export includes credentials. Keep exported files private.
+Export focus intervals as CSV or download a versioned JSON backup. Restore previews the data, pauses the timer, and asks for confirmation before replacing the workspace. Exports exclude credentials but can contain personal information. Account deletion removes the Auth user and associated database records. Files you previously downloaded remain on your device.
 
 ## Verify
 
-Run `python scripts/finish_setup.py` for [resumable setup verification](SETUP.md). Local checks work without provider credentials. The runner starts its own loopback servers when necessary, leaves a running development server alone and requires separate approvals for schema changes and synthetic test writes.
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+Vitest covers the timer, workspace logic, synchronization, and disposable PostgreSQL tests. The [resumable setup runner](SETUP.md) runs with `python scripts/finish_setup.py`. It starts local servers when needed, leaves an existing development server running, and requires separate approvals for migrations and live test writes.
+
+<details>
+<summary>Browser tests, accessibility, and screenshot generation</summary>
+
+Use Python 3.12, Selenium, and headless Chrome. Keep the development server running. In a second terminal, create a virtual environment with `python -m venv .venv`. Activate it with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` on macOS and Linux.
+
+```sh
+python -m pip install -r tests/e2e/requirements.txt
+npm run test:e2e
+```
 
 | Command | Check |
 | --- | --- |
-| `npm run lint` | ESLint with Next.js, React Hooks and TypeScript rules |
-| `npm run typecheck` | Generate route types and check strict TypeScript |
-| `npm test` | Run Vitest logic, synchronization and disposable PostgreSQL tests |
-| `npm run build` | Compile the production app and Serwist worker |
 | `npm run test:e2e` | Run the local preview smoke test with Python Selenium and headless Chrome |
 | `npm run test:workspace` | Exercise linked tasks, timers, habits, goals, scheduling, reviews, two-tab conflicts, preferences and restore |
 | `npm run test:layout` | Check English, Arabic, RTL, light and dark modes, widths and keyboard navigation |
@@ -58,19 +139,26 @@ Run `python scripts/finish_setup.py` for [resumable setup verification](SETUP.md
 | `python tests/e2e/reflow.py` | Check empty and long tasks, keyboard focus and 2× reflow |
 | `npm run test:pwa` | After a build, check route guards, Chrome installability, waiting worker activation, throttled startup and offline fallback |
 | `python -m unittest discover -s tests/setup` | Check offline setup and approval safeguards |
+| `python tests/e2e/readme_screenshots.py` | Regenerate the six gallery screenshots in a fresh preview with synthetic data |
 | `npm audit` | Check the npm dependency tree for known advisories |
 
-For browser tests, keep `npm run dev` running. In a second terminal with Python 3.12 and Chrome installed, create a virtual environment with `python -m venv .venv`. Activate it in PowerShell with `.\.venv\Scripts\Activate.ps1` or on macOS and Linux with `source .venv/bin/activate`. Then run
+Set `OLIVEPACE_PORT` if the development server uses another port. For a single journey, run `npm run test:workspace -- portfolio`. The database tests use synthetic users in memory and need no Supabase credentials. Follow the [testing guidelines](AGENTS.md#working-rules) for targeted checks and historical suites.
 
-```sh
-python -m pip install -r tests/e2e/requirements.txt
-npm run test:e2e
-```
+</details>
 
-Set `OLIVEPACE_PORT` if the development server uses a different port. To run just one journey, use a command such as `npm run test:workspace -- portfolio`. The database tests use synthetic users in memory. No Supabase credentials are needed. Use targeted Vitest and Selenium checks during development. The original M1.1 browser suite is retained for reference only. Follow [AGENTS.md](AGENTS.md#working-rules) for the permanent testing strategy.
+## Project documentation
 
-## Project notes
+[Product requirements](PRD.md) · [Design system](DESIGN.md) · [Engineering decisions](ARCHITECTURE.md) · [Database](DATABASE.md) · [Desktop builds](DESKTOP.md) · [Release setup](SETUP.md)
 
-- [Progress](PROGRESS.md) records verified work and the next milestone. [Engineering decisions](ARCHITECTURE.md) cover the stack and account boundaries.
-- `src/components/ui` adapts the [shadcn/ui](https://ui.shadcn.com/) button and input patterns. Icons come from [Lucide](https://lucide.dev/). The [Google mark](https://www.gstatic.com/images/branding/product/2x/googleg_48dp.png) identifies the Google option and follows [Google's sign-in branding guide](https://developers.google.com/identity/branding-guidelines).
-- The OlivePace mark is an original SVG. The two grove illustrations were made for OlivePace with built-in image generation and exported as local WebP files. See the [third-party notices](public/third-party-notices.txt). The project license and final asset review remain open before public release.
+## Open source and license
+
+OlivePace is an open-source project by [@zaitounish](https://github.com/zaitounish). The source code is licensed under the **[MIT License](LICENSE)**.
+
+Copyright © 2026 OlivePace contributors.
+
+<details>
+<summary>Design credits and third-party notices</summary>
+
+The OlivePace mark is an original SVG. The two grove illustrations were generated for the project and stored locally as WebP assets. The [UI components](src/components/ui) adapt [shadcn/ui](https://ui.shadcn.com/) patterns and use [Lucide](https://lucide.dev/) icons. The [Google mark](https://www.gstatic.com/images/branding/product/2x/googleg_48dp.png) identifies Google sign-in under [Google’s branding guidelines](https://developers.google.com/identity/branding-guidelines). Third-party code and assets retain their respective terms. See the [third-party notices](public/third-party-notices.txt).
+
+</details>

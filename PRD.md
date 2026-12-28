@@ -59,4 +59,4 @@ The daily target measures active focus time across sessions on the user's local 
 - Keep rewards cosmetic and optional. No strict mode, forced breaks, public rankings, paid advantages, companion neglect or lost XP for inactivity.
 - Start with one garden and one nameable companion. Defer extensive collections, advanced animation, weather and seasonal environments.
 - After launch, consider optional AI productivity analysis, personalized scheduling, task breakdown and weekly recommendations. Core reports and reviews use recorded facts. Any AI feature needs explicit consent, useful evidence and a separate cost check. It cannot delay release.
-- Publish OlivePace as an open-source portfolio project after the owner selects a license. Confirm final artwork and permissions before launch.
+- License OlivePace source code under the [MIT License](LICENSE). Confirm final artwork, permissions, and release authorization before publishing the portfolio project publicly.
