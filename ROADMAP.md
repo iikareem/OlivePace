@@ -16,44 +16,44 @@ Covers A1 and the first U1 checks.
 
 Covers F1, F2, F3 and part of A2.
 
-- [ ] **M2.1** Implement the three timer modes with a fake clock. Test pause, resume, break cycles, early finish, overtime, target edits and reload at zero. Verify estimated finish time after a pause or edit and progress toward an optional daily focus target excluding breaks.
+- [x] **M2.1** Implement the three timer modes with a fake clock. Test pause, resume, break cycles, early finish, overtime, target edits and reload at zero. Verify estimated finish time after a pause or edit and progress toward an optional daily focus target excluding breaks.
 - [ ] **M2.2** Persist sessions, intervals and operation IDs. Run one session on two devices. Pause on one, finish on the other, then retry. Expect one record with identical totals.
-- [ ] **M2.3** Add activity profiles and categories, one-off overrides, [four timer styles and simple focus environments](DESIGN.md#focus-appearance), colors, backgrounds, optional ambient sounds, shortcuts, optional alerts, compact view and history editing. Confirm denied notification permission leaves the timer usable.
+- [x] **M2.3** Add activity profiles and categories, one-off overrides, [four timer styles and simple focus environments](DESIGN.md#focus-appearance), colors, backgrounds, optional ambient sounds, shortcuts, optional alerts, compact view and history editing. Confirm denied notification permission leaves the timer usable.
 
 ## M3 — Tasks and capture
 
 Covers P1 and the task interactions in F3.
 
-- [ ] **M3.1** Deliver task and subtask editing, task categories, recurrence, ordering, dates, priorities and estimates. Regenerate the same day twice without duplicates.
-- [ ] **M3.2** Connect the focus queue, quick capture, manual logging and split sessions. Switch tasks mid-session and reconcile the minute totals. Completing a session leaves an unfinished task open.
+- [x] **M3.1** Deliver task and subtask editing, task categories, recurrence, ordering, dates, priorities and estimates. Regenerate the same day twice without duplicates.
+- [x] **M3.2** Connect the focus queue, quick capture, manual logging and split sessions. Switch tasks mid-session and reconcile the minute totals. Completing a session leaves an unfinished task open.
 
 ## M4 — Habits and goals
 
 Covers P2.
 
-- [ ] **M4.1** Add habit schedules, rest days, manual and linked check-ins. Test two sessions plus one manual check-in on a single day and a week spanning a time-zone offset change.
+- [x] **M4.1** Add habit schedules, rest days, manual and linked check-ins. Test two sessions plus one manual check-in on a single day and a week spanning a time-zone offset change.
 - [ ] **M4.2** Add goals, milestones and task links. Run the complete [portfolio journey](PRD.md#the-journey-that-must-work). Confirm a task can advance a habit before it advances a goal.
 
 ## M5 — Today and planning
 
 Covers D1.
 
-- [ ] **M5.1** Ship Today, the Focus home preference and widget controls. Verify desktop and mobile layout preferences survive reopening without overwriting one another.
-- [ ] **M5.2** Add time blocking, calendar and mobile agenda. Test keyboard scheduling, overnight blocks and switching language mid-session.
+- [x] **M5.1** Ship Today, the Focus home preference and widget controls. Verify desktop and mobile layout preferences survive reopening without overwriting one another.
+- [x] **M5.2** Add time blocking, calendar and mobile agenda. Test keyboard scheduling, overnight blocks and switching language mid-session.
 
 ## M6 — Reports
 
 Covers I1.
 
-- [ ] **M6.1** Show active time by day, hour, task, task category and activity category, estimates versus actuals, a heatmap and habit and goal progress. Reconcile each breakdown including uncategorized time. Split time across local midnight. A 23:50–00:15 session contributes 10 and 15 minutes respectively.
-- [ ] **M6.2** Add weekly and monthly reviews. Verify charts against a small fixture, including an empty week. Distinguish time spent from self-rated quality. No AI provider required.
+- [x] **M6.1** Show active time by day, hour, task, task category and activity category, estimates versus actuals, a heatmap and habit and goal progress. Reconcile each breakdown including uncategorized time. Split time across local midnight. A 23:50–00:15 session contributes 10 and 15 minutes respectively.
+- [x] **M6.2** Add weekly and monthly reviews. Verify charts against a small fixture, including an empty week. Distinguish time spent from self-rated quality. No AI provider required.
 
 ## M7 — Optional rewards
 
 Covers G1. Keep rules configurable. Starting values below are proposals.
 
-- [ ] **M7.1** Add XP, levels, records, badges with achievement rarity levels (proposed Common, Rare, Epic and Legendary), streaks and dismissible challenges. Test one XP per active minute, 10 per completed task or habit day, 30 per weekly habit target, 50 per milestone and 100 per goal. A weekly reflection earns 20. Derive one level per 500 XP starting at level 1 and award 10 coins per level gained. Test repeated saves and corrections.
-- [ ] **M7.2** Ship one garden that grows with credited productivity activities, one nameable companion and a small cosmetic collection. Check companion reactions to focus, breaks and achievements in each reward setting. Test earning and spending coins once, hiding rewards and returning after a long absence. Keep all productivity functions accessible.
+- [x] **M7.1** Add XP, levels, records, badges with achievement rarity levels (proposed Common, Rare, Epic and Legendary), streaks and dismissible challenges. Test one XP per active minute, 10 per completed task or habit day, 30 per weekly habit target, 50 per milestone and 100 per goal. A weekly reflection earns 20. Derive one level per 500 XP starting at level 1 and award 10 coins per level gained. Test repeated saves and corrections.
+- [x] **M7.2** Ship one garden that grows with credited productivity activities, one nameable companion and a small cosmetic collection. Check companion reactions to focus, breaks and achievements in each reward setting. Test earning and spending coins once, hiding rewards and returning after a long absence. Keep all productivity functions accessible.
 
 ## M8 — Release verification
 

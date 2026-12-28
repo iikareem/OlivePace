@@ -2,6 +2,10 @@
 
 This is a migration plan. Create only the tables needed by the current [milestone](ROADMAP.md). The server owns shared state. The device keeps a scoped cache and unacknowledged changes.
 
+The [local SQL migrations](supabase/migrations) implement the owner boundary and record relationships below. The authenticated API uses `olive_read`, `olive_commit` and `olive_delete_account`. Only an owner’s profile revision is used for Realtime refresh. The private tables retain ordered record payloads, key relationships and server revisions. Timed intervals use UTC epoch milliseconds for lossless browser round trips. Categories, dashboard layouts and reviews are read-only projections of those records. A transaction reconciles habit sources and the signed reward ledger on a save.
+
+Run `npm test -- tests/database` for disposable PostgreSQL checks, including an interrupted migration and reapplication. Before hosted use, save a restorable snapshot and rehearse recovery in an isolated project.
+
 ## Ownership
 
 Use Supabase `auth.users.id` as the account identity. Each private table carries a required `user_id`. Use UUID record IDs, UTC `timestamptz` timestamps, a server-managed revision on mutable records and an optional deletion timestamp for synced entities. Keep the user's IANA time zone and the local date used for each check-in. Avoid reclassifying past days when the user travels.

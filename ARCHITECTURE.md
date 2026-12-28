@@ -19,7 +19,7 @@ Proposed paths are `src/app` for routes, `src/features` for domain logic, `src/c
 
 ## Identity and access
 
-- M1.1 has no identity provider. Redirect every Today request to sign-in on the server. Keep email and Google actions disabled and save only local language and theme preferences. Verified sessions and profiles begin in M1.2.
+- Without public Supabase configuration the sign-in actions remain unavailable. With configuration, the server checks a confirmed identity before rendering `/today`. The development-only `/preview` route uses separate browser storage and cannot grant account access. Production returns 404 on this route.
 - First sign-in needs internet. Use Supabase's hosted Google provider and passwordless email. Configure the email template for a six-digit code, expiry and resend cooldown. Allow only configured callback URLs. Ask Google for basic identity scopes.
 - Create one profile per verified auth ID. Test signing back in with the other method on the same verified address. Use the provider's verified linking flow. Never merge accounts based on text entered into a form.
 - Use Supabase SSR with cookies and validate identity on protected server requests. Apply [ownership rules](DATABASE.md#ownership) to every data path. Keep privileged keys server-only and out of normal user requests.
@@ -38,6 +38,10 @@ Proposed paths are `src/app` for routes, `src/features` for domain logic, `src/c
 For a running countdown, estimate the local finish time from the current instant plus remaining seconds. Recalculate on resume, target change and resync. Derive daily target progress and reports from the same active intervals, splitting them at local midnight. Group by task category or activity category separately so each view reconciles to total focus time.
 
 ## Offline and recovery
+
+The production build bundles the Serwist worker after Next.js emits its static assets. The cache contains the public `/offline` shell, static chunks, icons, manifest and local grove scenes. An update waits until open tabs close. Development registers no worker.
+
+The current implementation uses an account revision with field-level changes. Fresh reads can omit unchanged data. Stable operation IDs protect retries. Automatic timer transitions identify their predecessor, and recurring tasks match by template and occurrence. The client validates each pending change against newer server state before replay. A permanent rejection keeps the local draft for export, correction or confirmed replacement.
 
 Precache public shell assets. Keep personalized HTML, auth routes and API responses out of shared caches. Bind offline storage to the last verified account on that device. Require reauthentication before uploading after expiry. Warn before sign-out if edits are pending, then clear account data on sign-out.
 

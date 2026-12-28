@@ -12,10 +12,25 @@ Use Node.js 24 LTS (pinned to 24.16.0 in [`.nvmrc`](.nvmrc)) and npm 11. From th
 
 ```sh
 npm ci
-npm run dev
+npm run dev -- --hostname 127.0.0.1
 ```
 
-Open [localhost:3000](http://localhost:3000). To serve a production build locally, stop the development server, then run `npm run build` and `npm start`.
+Open [Today with sample data](http://127.0.0.1:3000/preview). Pick a task or start a timer without one. Use Plan to schedule tasks, Focus to edit sessions, and Settings to change the dashboard or export a backup. The preview persists only in this browser under `olivepace:preview:v1`.
+
+## Account setup
+
+The private workspace at `/today` requires a verified account. Without configuration, sign-in actions stay disabled. The preview never supplies an identity to the private workspace.
+
+1. Use an isolated Supabase project. Take a database snapshot before changes. Apply the SQL files in [supabase/migrations](supabase/migrations) once, in numeric order. After a failure, stop the migration and restore the known-good snapshot before retrying. The disposable tests rehearse transactional rollback and reapplication.
+2. Copy `.env.example` to `.env.local` and replace only the public URL and publishable key. Restart the server after changing either value. Keep service-role keys, provider secrets and sender credentials out of the app.
+3. In the provider settings, configure a six-digit email code with expiry, resend limits and a verified sender. Enable Google with the Supabase callback and allow the exact app redirect, such as `http://127.0.0.1:3000/auth/callback`. Use the same hostname throughout the flow. Verify both methods reach one confirmed account.
+4. To test installation locally, use `npm run build` and `npm start -- --hostname 127.0.0.1 --port 3100`. Service workers run in production builds. After a successful online sign-in, the last verified account can reopen offline on that device. Close all tabs to activate a waiting update.
+
+## Data and privacy
+
+Account records and pending edits are cached in IndexedDB per project and account. The worker caches only the public shell and assets. Sync uses the authenticated owner, a revision and retriable operation IDs. Download drafts before choosing a conflicting version or signing out with pending edits. Sign-out clears that account’s device cache. Confirmed account deletion removes the Auth user and associated records in the database. Copies exported to disk remain with the user.
+
+The JSON backup is a versioned snapshot. Restore previews its contents, pauses the timer, and replaces the current workspace only after confirmation. The CSV export contains focus intervals. Neither export includes credentials. Keep exported files private.
 
 ## Verify
 
@@ -23,9 +38,12 @@ Open [localhost:3000](http://localhost:3000). To serve a production build locall
 | --- | --- |
 | `npm run lint` | ESLint with Next.js, React Hooks and TypeScript rules |
 | `npm run typecheck` | Generate route types and check strict TypeScript |
-| `npm test` | Run the Vitest preference tests |
-| `npm run build` | Compile the production app |
+| `npm test` | Run Vitest logic, synchronization and disposable PostgreSQL tests |
+| `npm run build` | Compile the production app and Serwist worker |
 | `npm run test:e2e` | Run the local preview smoke test with Python Selenium and headless Chrome |
+| `npm run test:workspace` | Exercise linked tasks, timers, habits, goals, scheduling, reviews, two-tab conflicts, preferences and restore |
+| `npm run test:layout` | Check English, Arabic, RTL, light and dark modes, widths and keyboard navigation |
+| `npm run test:pwa` | After a build, start a disposable loopback server to check route guards, manifest, throttled startup and offline fallback |
 | `npm audit` | Check the npm dependency tree for known advisories |
 
 For browser tests, keep `npm run dev` running. In a second terminal with Python 3.12 and Chrome installed, create a virtual environment with `python -m venv .venv`. Activate it in PowerShell with `.\.venv\Scripts\Activate.ps1` or on macOS and Linux with `source .venv/bin/activate`. Then run
@@ -35,7 +53,7 @@ python -m pip install -r tests/e2e/requirements.txt
 npm run test:e2e
 ```
 
-Set `OLIVEPACE_PORT` if the development server uses a different port. Use targeted Vitest and Selenium checks during development. The original M1.1 browser suite is retained for reference only. Follow [AGENTS.md](AGENTS.md#working-rules) for the permanent testing strategy.
+Set `OLIVEPACE_PORT` if the development server uses a different port. To run just one journey, use a command such as `npm run test:workspace -- portfolio`. The database tests use synthetic users in memory. No Supabase credentials are needed. Use targeted Vitest and Selenium checks during development. The original M1.1 browser suite is retained for reference only. Follow [AGENTS.md](AGENTS.md#working-rules) for the permanent testing strategy.
 
 ## Project notes
 
