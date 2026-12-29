@@ -195,12 +195,14 @@ export function goalProgress(data: Data, goal: Goal) {
   return items.length ? items.filter((item) => item.done).length / items.length : Number(goal.done);
 }
 
-export function habitSources(tasks: Task[], intervals: Interval[]) {
+export function habitSources(tasks: Task[], intervals: Interval[], habits?: Habit[]) {
   const ids = new Set(intervals.map((i) => i.taskId));
-  return [...new Set(tasks.filter((task) => ids.has(task.id)).flatMap((task) => task.habits ?? []))];
+  const active = habits && new Set(habits.filter(h => !h.archived).map(h => h.id));
+  const links = new Set(tasks.filter((task) => ids.has(task.id)).flatMap((task) => task.habits ?? []));
+  return [...links].filter(id => !active || active.has(id));
 }
 
-export function entryFrom(clock: Clock, tasks: Task[], now: number): Entry | null {
+export function entryFrom(clock: Clock, tasks: Task[], now: number, habits: Habit[]): Entry | null {
   const { intervals } = pauseClock(clock, now);
   if (clock.phase === "break" || !totalTime(intervals)) return null;
   const finished = intervals.at(-1)!.to;
@@ -211,7 +213,7 @@ export function entryFrom(clock: Clock, tasks: Task[], now: number): Entry | nul
     activity: clock.activity,
     day: localDay(finished - 1),
     finished,
-    habitIds: habitSources(tasks, intervals),
+    habitIds: habitSources(tasks, intervals, habits),
   };
 }
 

@@ -1,6 +1,8 @@
 """Synthetic Plan and Insights journeys, using a fresh local Chrome profile."""
 import sys
 import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from browser import run
 from workspace import Workspace, Select, Keys, By
@@ -14,6 +16,45 @@ class Organization(Workspace):
 
     def choose(self, selector, value):
         Select(self.css(selector)).select_by_value(value)
+
+    def recovery(self):
+        self.go("habits")
+        self.press(self.css(".tracker-grid button[aria-label='Edit habit']"))
+        self.click("Archive")
+        assert not self.state("!!data.habits[0].archived"), "Archive needs confirmation"
+        self.click("Confirm archive")
+        assert self.state("data.habits[0].archived && data.tasks[0].habits.includes(data.habits[0].id)")
+        self.go("today")
+        self.press(self.css(".task-line button.item-link"))
+        self.css("dialog input[name=title]").send_keys(" draft")
+        self.click("Save task")
+        assert self.state("data.tasks[0].habits.includes(data.habits[0].id)")
+        self.go("habits")
+        self.press(self.css(".archived-habits summary"))
+        self.click("Restore habit")
+        assert self.state("!data.habits[0].archived && data.habits[0].checks.length===1")
+        self.go("settings")
+        with TemporaryDirectory() as folder:
+            source = Path(folder) / "synthetic.json"
+            source.write_text(self.state("JSON.stringify({version:2,data:{...data,daily:135}})"), encoding="utf-8")
+            self.css("input[type=file]").send_keys(str(source))
+            action = self.css("dialog button.danger")
+            assert action.is_enabled()
+            origin = self.d.current_window_handle
+            self.d.switch_to.new_window("tab")
+            self.d.get(self.url)
+            self.css(".timer-panel")
+            self.go("settings")
+            self.fill("input[name=daily]", "185")
+            self.click("Save preferences")
+            self.wait.until(lambda _: self.state("data.daily===185"))
+            self.d.close()
+            self.d.switch_to.window(origin)
+            self.css("dialog [role=alert]")
+            assert not action.is_enabled(), "Stale backup could replace a newer edit"
+            self.css("dialog button[aria-label=Close]").click()
+            assert self.state("data.daily===185")
+        print("PASS  Habit archive, linked tasks, restore and stale two-tab backup protection")
 
     def plan(self):
         self.go("plan")
@@ -244,7 +285,7 @@ class Organization(Workspace):
 
 def check(driver, port):
     app = Organization(driver, port)
-    for case in sys.argv[1:] or ("plan", "insights", "dragging", "rtl", "offline"):
+    for case in sys.argv[1:] or ("recovery", "plan", "insights", "dragging", "rtl", "offline"):
         getattr(app, case)()
 
 

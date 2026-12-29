@@ -1,15 +1,18 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Download, FileUp } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { localDay, type Data, type Screen } from "../workspace/model";
+import { equivalent } from "../workspace/changes";
 import { decodeBackup, download, encodeBackup, historyCsv, restorableItems } from "./backup";
 
 export function DataTools({ screen, replace }: { screen: Screen; replace: (record: Data) => void }) {
   const { t, data, now } = screen;
   const prefix = "olivepace-" + localDay(now);
-  const [file, setFile] = useState<Data | null>(null);
+  const [preview, setPreview] = useState<{ file: Data; before: Data } | null>(null);
+  const file = preview?.file;
+  const stale = useMemo(() => !!preview && !equivalent(preview.before, data), [preview, data]);
   const [failed, setFailed] = useState(false);
-  const inventory = file ? restorableItems(file, data.inventory) : [];
+  const inventory = useMemo(() => file ? restorableItems(file, data.inventory) : [], [file, data.inventory]);
   return (
     <section className="op-panel">
       <h2>{t("Your data", "بياناتك")}</h2>
@@ -40,7 +43,7 @@ export function DataTools({ screen, replace }: { screen: Screen; replace: (recor
             setFailed(false);
             try {
               if (source.size > 20 * 1024 * 1024) throw new Error();
-              setFile(decodeBackup(await source.text()));
+              setPreview({ file: decodeBackup(await source.text()), before: data });
             } catch {
               setFailed(true);
             }
@@ -61,7 +64,7 @@ export function DataTools({ screen, replace }: { screen: Screen; replace: (recor
       {file && (
         <Dialog
           title={t("Review backup", "راجع النسخة")}
-          close={() => setFile(null)}
+          close={() => setPreview(null)}
           closeLabel={t("Close", "اقفل")}
         >
           <p className="my-4">
@@ -83,6 +86,14 @@ export function DataTools({ screen, replace }: { screen: Screen; replace: (recor
               "ده هيستبدل كل البيانات الحالية. نزّل نسخة من بياناتك الأول.",
             )}
           </p>
+          {stale && (
+            <p role="alert" className="my-4">
+              {t(
+                "Your workspace has changed. Close this preview and review the backup again before replacing anything.",
+                "بياناتك اتغيّرت. اقفل المعاينة وراجع النسخة من جديد قبل ما تستبدل أي حاجة.",
+              )}
+            </p>
+          )}
           <div className="op-actions mt-4">
             <button
               className="op-secondary"
@@ -92,14 +103,15 @@ export function DataTools({ screen, replace }: { screen: Screen; replace: (recor
             </button>
             <button
               className="text-action danger"
-              disabled={!!data.clock}
+              disabled={stale || !!data.clock}
               onClick={() => {
+                if (stale || data.clock) return;
                 replace({
                   ...file,
                   inventory,
                   pot: file.pot && inventory.includes(file.pot) ? file.pot : undefined,
                 });
-                setFile(null);
+                setPreview(null);
               }}
             >
               {t("Replace with backup", "استبدل بالنسخة")}

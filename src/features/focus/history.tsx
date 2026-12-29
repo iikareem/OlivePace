@@ -71,7 +71,7 @@ function EntryForm({ screen, entry, close }: { screen: Screen; entry: Entry; clo
             note: String(form.get("note")).trim(),
             activity: String(form.get("activity")).trim(),
             rating: Number(form.get("rating")) || undefined,
-            habitIds: existing && sameTasks ? entry.habitIds : habitSources(data.tasks, intervals),
+            habitIds: existing && sameTasks ? entry.habitIds : habitSources(data.tasks, intervals, data.habits),
           });
           if (!changed) return;
           update({ history: [...others, changed].sort((a, b) => b.finished - a.finished) });

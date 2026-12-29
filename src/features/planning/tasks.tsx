@@ -85,7 +85,10 @@ export function TaskEditor({ screen, task, close }: { screen: Screen; task: Task
             repeat: (read("repeat") as Task["repeat"]) || undefined,
             parent: read("parent") || undefined,
             queued: form.has("queue"),
-            habits: form.getAll("habit").map(String),
+            habits: [
+              ...form.getAll("habit").map(String),
+              ...data.habits.filter(h => h.archived && task.habits?.includes(h.id)).map(h => h.id),
+            ],
             goals: form.getAll("goal").map(String),
           });
           if (!changed) return;

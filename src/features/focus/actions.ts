@@ -37,7 +37,7 @@ export function finishFocus(data: Data, now: number, takeBreak = false): Partial
   const { clock } = data;
   const profile = clock?.settings ?? data.profile;
   if (!clock || clock.phase === "break") return { clock: null, suggestion: 0, breakProfile: undefined };
-  const item = entryFrom(clock, data.tasks, now);
+  const item = entryFrom(clock, data.tasks, now, data.habits);
   const reading = readClock(clock, now);
   const complete = clock.mode === "pomodoro" && (reading.reached || clock.overtime);
   const rounds = data.rounds + (complete ? 1 : 0);

@@ -9,6 +9,30 @@ import {
   type Habit,
 } from "../workspace/model";
 import { weekFor, scheduled } from "./progress";
+import { finishFocus, startFocus } from "../focus/actions";
+import { sampleData } from "../workspace/sample";
+import { decodeBackup, encodeBackup } from "../data/backup";
+
+it("suspends linked habit credits during archive and keeps prior sources and links after restore", () => {
+  const at = +new Date("2026-11-01T13:00");
+  let data = sampleData(at);
+  const record = (time: number) => {
+    Object.assign(data, startFocus(data, data.tasks[0]!.id, time));
+    Object.assign(data, finishFocus(data, time + 60000));
+    return data.history[0]!.habitIds;
+  };
+  expect(record(at)).toEqual(["practice"]);
+  data.habits[0]!.archived = true;
+  expect(record(at + 120000)).toEqual([]);
+  data = decodeBackup(encodeBackup(data, at + 240000));
+  const habit = data.habits[0]!;
+  expect(habit.archived).toBe(true);
+  expect(data.tasks[0]!.habits).toEqual([habit.id]);
+  expect(data.history[1]!.habitIds).toEqual([habit.id]);
+  habit.archived = false;
+  expect(record(at + 300000)).toEqual([habit.id]);
+  expect(data.history[1]!.habitIds).toEqual([]);
+});
 it("credits one day for two linked sessions and a manual check", () => {
   const d = emptyData();
   const day = "2026-03-08";

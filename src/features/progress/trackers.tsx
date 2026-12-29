@@ -34,6 +34,7 @@ function Links({ screen, id, kind }: { screen: Screen; id: string; kind: "habits
 function HabitForm({ screen, item, close }: { screen: Screen; item: Habit; close: () => void }) {
   const { data, update, locale, t } = screen;
   const [error, setError] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
   const { existing, merge, canRemove, conflict } = useDraft(item, data.habits, t);
   const [openedTasks] = useState(data.tasks);
   return (
@@ -44,6 +45,7 @@ function HabitForm({ screen, item, close }: { screen: Screen; item: Habit; close
     >
       <form
         className="op-form"
+        onChange={() => setConfirmArchive(false)}
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -104,6 +106,14 @@ function HabitForm({ screen, item, close }: { screen: Screen; item: Habit; close
             )}
           </p>
         )}
+        {confirmArchive && (
+          <p className="subtle" role="status">
+            {t(
+              "This pauses new check-ins. Your history and task links stay available when you restore the habit.",
+              "هنوقّف التسجيلات الجديدة. السجل والمهام المرتبطة هيفضلوا موجودين لما ترجّع العادة.",
+            )}
+          </p>
+        )}
         <div className="op-actions">
           <button className="op-primary">{t("Save habit", "احفظ العادة")}</button>
           {existing && (
@@ -111,18 +121,15 @@ function HabitForm({ screen, item, close }: { screen: Screen; item: Habit; close
               type="button"
               className="text-action danger"
               onClick={() => {
+                if (!confirmArchive) return setConfirmArchive(true);
                 if (!canRemove()) return;
                 update({
                   habits: data.habits.map((h) => (h.id === item.id ? { ...h, archived: true } : h)),
-                  tasks: data.tasks.map((task) => ({
-                    ...task,
-                    habits: task.habits?.filter((id) => id !== item.id),
-                  })),
                 });
                 close();
               }}
             >
-              {t("Archive", "أرشفة")}
+              {confirmArchive ? t("Confirm archive", "أكّد الأرشفة") : t("Archive", "أرشفة")}
             </button>
           )}
         </div>
@@ -137,6 +144,7 @@ export function Habits({ screen }: { screen: Screen }) {
   const [offset, setOffset] = useState(0);
   const week = weekFor(shiftDay(day, offset), data.weekLocale ?? locale);
   const [edit, setEdit] = useState<Habit | null>(null);
+  const archived = data.habits.filter(h => h.archived);
   const dateLabel = (date: string) =>
     new Date(date + "T12:00").toLocaleDateString(locale, { month: "short", day: "numeric" });
   const change = (habit: Habit) =>
@@ -274,6 +282,23 @@ export function Habits({ screen }: { screen: Screen }) {
             );
           })}
       </div>
+      {!!archived.length && (
+        <details className="op-panel archived-habits">
+          <summary className="cursor-pointer">{t("Archived habits", "العادات في الأرشيف")} · {archived.length}</summary>
+          {archived.map(habit => (
+            <div key={habit.id} className="op-actions justify-between mt-3">
+              <bdi>{nameOf(habit, locale)}</bdi>
+              <button
+                className="op-secondary"
+                aria-label={t("Restore habit", "رجّع العادة") + " · " + nameOf(habit, locale)}
+                onClick={() => change({ ...habit, archived: false })}
+              >
+                {t("Restore habit", "رجّع العادة")}
+              </button>
+            </div>
+          ))}
+        </details>
+      )}
       {edit && <HabitForm screen={screen} item={edit} close={() => setEdit(null)} />}
     </div>
   );
