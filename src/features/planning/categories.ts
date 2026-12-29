@@ -1,16 +1,41 @@
 import { switchTask, type Allocation } from "../focus/clock";
 import { type Category, type Data, type Task } from "../workspace/model";
 
-export const categoryColors = ["#38866f", "#5476c4", "#b77b33", "#9468bf", "#bd587d", "#288c9e", "#bd6143", "#798541"];
+export const categoryColors = [
+  "#38866f",
+  "#5476c4",
+  "#b77b33",
+  "#9468bf",
+  "#bd587d",
+  "#288c9e",
+  "#bd6143",
+  "#798541",
+];
 export const cleanName = (name: string) => name.trim().replace(/\s+/gu, " ");
 export const nameKey = (name: string) => cleanName(name).normalize("NFC").toLowerCase();
 export const isFallback = (name: string) => ["", "uncategorized", "من غير تصنيف"].includes(nameKey(name));
 export const activeCategories = (data: Data) => (data.categories ?? []).filter((c) => c.status === "active");
 
+export function tasksByCategory(tasks: Task[]) {
+  const groups = new Map<string, Task[]>();
+  for (const task of tasks) {
+    const key = task.categoryId ?? "";
+    const rows = groups.get(key) ?? [];
+    rows.push(task);
+    groups.set(key, rows);
+  }
+  return groups;
+}
+
 export function createCategory(name: string, now: number, index = 0): Category {
   return {
-    id: crypto.randomUUID(), name: cleanName(name), color: categoryColors[index % categoryColors.length]!,
-    icon: "folder", createdAt: now, updatedAt: now, status: "active",
+    id: crypto.randomUUID(),
+    name: cleanName(name),
+    color: categoryColors[index % categoryColors.length]!,
+    icon: "folder",
+    createdAt: now,
+    updatedAt: now,
+    status: "active",
   };
 }
 
@@ -46,7 +71,8 @@ export function migrateCategories(data: Data, now: number): Data {
   const tasks = mapChanged(data.tasks, (task) => {
     const next = upgrade(task);
     return next.done && next.completed && next.completedCategoryId === undefined
-      ? { ...next, completedCategoryId: next.categoryId ?? null } : next;
+      ? { ...next, completedCategoryId: next.categoryId ?? null }
+      : next;
   });
   function upgradeSession<T extends Pick<Data["history"][number], "intervals">>(session: T) {
     const intervals = mapChanged(session.intervals, upgrade);
@@ -76,19 +102,28 @@ export function taskChanges(data: Data, tasks: Task[], now: number): Partial<Dat
 export function saveCategory(data: Data, draft: Category, now: number): Partial<Data> | null {
   const categories = data.categories ?? [];
   const name = cleanName(draft.name);
-  if (name.length > 60 || isFallback(name) ||
-      categories.some((c) => c.id !== draft.id && c.status !== "removed" && nameKey(c.name) === nameKey(name))) return null;
+  if (
+    name.length > 60 ||
+    isFallback(name) ||
+    categories.some((c) => c.id !== draft.id && c.status !== "removed" && nameKey(c.name) === nameKey(name))
+  )
+    return null;
   const previous = categories.find((c) => c.id === draft.id);
   if (previous?.status === "removed") return null;
   const category = {
-    ...draft, name, description: draft.description?.trim() || undefined,
-    createdAt: previous?.createdAt ?? now, updatedAt: Math.max(now, previous?.updatedAt ?? now),
+    ...draft,
+    name,
+    description: draft.description?.trim() || undefined,
+    createdAt: previous?.createdAt ?? now,
+    updatedAt: Math.max(now, previous?.updatedAt ?? now),
   };
   const patch: Partial<Data> = {
-    categories: previous ? categories.map((c) => c === previous ? category : c) : [...categories, category],
+    categories: previous ? categories.map((c) => (c === previous ? category : c)) : [...categories, category],
   };
   if (previous && previous.name !== name) {
-    patch.tasks = data.tasks.map((task) => task.categoryId === draft.id ? { ...task, category: name } : task);
+    patch.tasks = data.tasks.map((task) =>
+      task.categoryId === draft.id ? { ...task, category: name } : task,
+    );
     if (data.clock?.categoryId === draft.id) patch.clock = { ...data.clock, category: name };
   }
   return patch;
@@ -98,9 +133,11 @@ export function moveTasks(data: Data, ids: string[], to: string, now: number): P
   const destination = activeCategories(data).find((c) => c.id === to);
   if (to && !destination) return {};
   const selected = new Set(ids);
-  const tasks = data.tasks.map((task) => selected.has(task.id) && task.categoryId !== destination?.id
-    ? { ...task, ...assignCategory(destination), archivedBy: undefined }
-    : task);
+  const tasks = data.tasks.map((task) =>
+    selected.has(task.id) && task.categoryId !== destination?.id
+      ? { ...task, ...assignCategory(destination), archivedBy: undefined }
+      : task,
+  );
   return taskChanges(data, tasks, now);
 }
 
@@ -114,12 +151,20 @@ export function archiveCategory(data: Data, id: string, archive: boolean, now: n
     return task;
   });
   const patch: Partial<Data> = {
-    categories: data.categories!.map((c) => c === cat
-      ? { ...c, status: archive ? "archived" : "active", updatedAt: Math.max(c.updatedAt, now) } : c),
+    categories: data.categories!.map((c) =>
+      c === cat
+        ? { ...c, status: archive ? "archived" : "active", updatedAt: Math.max(c.updatedAt, now) }
+        : c,
+    ),
     tasks,
   };
-  if (archive && data.selected && data.clock?.taskId !== data.selected &&
-      tasks.some((t) => t.id === data.selected && t.archived)) patch.selected = null;
+  if (
+    archive &&
+    data.selected &&
+    data.clock?.taskId !== data.selected &&
+    tasks.some((t) => t.id === data.selected && t.archived)
+  )
+    patch.selected = null;
   return patch;
 }
 
@@ -129,8 +174,9 @@ export function removeCategory(data: Data, id: string, to: string, now: number):
   const ids = data.tasks.filter((t) => t.categoryId === id).map((t) => t.id);
   return {
     ...moveTasks(data, ids, to, now),
-    categories: data.categories!.map((c) => c === cat
-      ? { ...c, status: "removed", updatedAt: Math.max(c.updatedAt, now) } : c),
+    categories: data.categories!.map((c) =>
+      c === cat ? { ...c, status: "removed", updatedAt: Math.max(c.updatedAt, now) } : c,
+    ),
   };
 }
 
@@ -145,21 +191,31 @@ function move<T extends { id: string }>(rows: T[], id: string, target: string) {
 
 export function moveCategory(data: Data, id: string, target: string, now: number): Partial<Data> {
   const categories = move(data.categories ?? [], id, target);
-  return { categories: categories.map((c) => c.id === id ? { ...c, updatedAt: Math.max(now, c.updatedAt) } : c) };
+  return {
+    categories: categories.map((c) => (c.id === id ? { ...c, updatedAt: Math.max(now, c.updatedAt) } : c)),
+  };
 }
 
 export function reorderTasks(data: Data, visible: Task[], id: string, target: string): Partial<Data> {
   const ordered = move(visible, id, target);
   const ids = new Set(visible.map((t) => t.id));
   let index = 0;
-  return { tasks: data.tasks.map((task) => ids.has(task.id) ? ordered[index++]! : task) };
+  return { tasks: data.tasks.map((task) => (ids.has(task.id) ? ordered[index++]! : task)) };
 }
 
 export function toggleDone(data: Data, id: string, day: string): Partial<Data> {
-  return { tasks: data.tasks.map((task) => task.id !== id || task.archived ? task : {
-    ...task, done: !task.done, completed: task.done ? undefined : day,
-    completedCategoryId: task.done ? undefined : task.categoryId ?? null,
-  }) };
+  return {
+    tasks: data.tasks.map((task) =>
+      task.id !== id || task.archived
+        ? task
+        : {
+            ...task,
+            done: !task.done,
+            completed: task.done ? undefined : day,
+            completedCategoryId: task.done ? undefined : (task.categoryId ?? null),
+          },
+    ),
+  };
 }
 
 // Soft removal retains links, completed work, calendar references, and the
@@ -171,9 +227,16 @@ export function taskState(data: Data, id: string, state: "archive" | "restore" |
   const category = data.categories?.find((c) => c.id === task.categoryId);
   if (restore && category && category.status !== "active") return {};
   const patch: Partial<Data> = {
-    tasks: data.tasks.map((t) => t === task ? {
-      ...t, archived: !restore, removed: state === "remove" || undefined, archivedBy: undefined,
-    } : t),
+    tasks: data.tasks.map((t) =>
+      t === task
+        ? {
+            ...t,
+            archived: !restore,
+            removed: state === "remove" || undefined,
+            archivedBy: undefined,
+          }
+        : t,
+    ),
   };
   if (!restore && data.selected === id && data.clock?.taskId !== id) patch.selected = null;
   return patch;
@@ -181,8 +244,44 @@ export function taskState(data: Data, id: string, state: "archive" | "restore" |
 
 export function duplicateTask(task: Task): Task {
   return {
-    ...task, id: crypto.randomUUID(), done: false, queued: false, completed: undefined,
-    completedCategoryId: undefined, template: undefined, occurrence: undefined,
-    archived: false, archivedBy: undefined, removed: undefined,
+    ...task,
+    id: crypto.randomUUID(),
+    done: false,
+    queued: false,
+    completed: undefined,
+    completedCategoryId: undefined,
+    template: undefined,
+    occurrence: undefined,
+    archived: false,
+    archivedBy: undefined,
+    removed: undefined,
+  };
+}
+
+export function resolveTaskCategory(
+  data: Data,
+  label: string,
+  now: number,
+  style?: Pick<Category, "color" | "icon">,
+): { category?: Category; patch: Partial<Data> } | null {
+  if (isFallback(label)) return { patch: {} };
+  const existing = data.categories?.find((c) => c.status !== "removed" && nameKey(c.name) === nameKey(label));
+  if (existing) return existing.status === "active" ? { category: existing, patch: {} } : null;
+  const category = { ...createCategory(label, now, data.categories?.length), ...style };
+  const patch = saveCategory(data, category, now);
+  return patch && { category, patch };
+}
+
+export function undoPlan(
+  data: Data,
+  previous: Pick<Data, "tasks" | "categories">,
+  now: number,
+): Partial<Data> {
+  const current = new Map(data.categories?.map((c) => [c.id, c]));
+  return {
+    ...taskChanges(data, previous.tasks, now),
+    categories: previous.categories?.map((c) =>
+      current.get(c.id)?.status === c.status ? c : { ...c, updatedAt: Math.max(now, c.updatedAt) },
+    ),
   };
 }

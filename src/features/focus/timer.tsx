@@ -3,6 +3,8 @@ import { type CSSProperties, useState } from "react";
 import { Check, Coffee, Pause, PictureInPicture2, Play, Plus, SlidersHorizontal } from "lucide-react";
 import { Companion } from "../garden/garden";
 import { ProfileEditor } from "./profile";
+import { categoryLabel } from "../planning/category-controls";
+import { tasksByCategory } from "../planning/categories";
 import { Dialog } from "@/components/ui/dialog";
 import { nameOf, timeOf, type Screen } from "../workspace/model";
 import { changeTarget, digits, minute, pauseClock, readClock, resumeClock } from "./clock";
@@ -29,7 +31,7 @@ export function Timer({ screen, large = false }: { screen: Screen; large?: boole
     stopwatch: t("Stopwatch", "ساعة إيقاف"),
     flowtime: t("Flowtime", "تدفّق"),
   };
-  const active = data.tasks.filter((task) => task.id === selected || (!task.archived && !task.done));
+  const active = tasksByCategory(data.tasks.filter((task) => task.id === selected || (!task.archived && !task.done)));
   const start = () => {
     const at = currentTime();
     if (!clock) update(startFocus(data, selected, at));
@@ -112,11 +114,12 @@ export function Timer({ screen, large = false }: { screen: Screen; large?: boole
           }}
         >
           <option value="">{t("Focus without a task", "ركّز من غير مهمة")}</option>
-          {active.map((task) => (
-            <option key={task.id} value={task.id}>
-              {nameOf(task, locale)}
-            </option>
-          ))}
+          {[...(data.categories ?? []), undefined].map((category) => {
+            const tasks = active.get(category?.id ?? "");
+            return tasks?.length ? <optgroup key={category?.id ?? ""} label={categoryLabel(t, category)}>
+              {tasks.map((task) => <option key={task.id} value={task.id}>{nameOf(task, locale)}</option>)}
+            </optgroup> : null;
+          })}
         </select>
       )}
       <div className="dial" data-style={profile.style}>

@@ -8,12 +8,12 @@ import { startFocus } from "../focus/actions";
 import { weekFor } from "../progress/progress";
 import { blocksOn } from "./planning";
 import { TaskList } from "./tasks";
+import { assignCategory } from "./categories";
+import { CategoryOptions } from "./category-controls";
 
 function dateInput(ms: number) {
   const d = new Date(ms);
-  return (
-    localDay(ms) + "T" + [d.getHours(), d.getMinutes()].map((i) => String(i).padStart(2, "0")).join(":")
-  );
+  return localDay(ms) + "T" + [d.getHours(), d.getMinutes()].map((i) => String(i).padStart(2, "0")).join(":");
 }
 
 export function Capture({ screen }: { screen: Screen }) {
@@ -43,27 +43,39 @@ export function Capture({ screen }: { screen: Screen }) {
         </button>
       </form>
       {data.inbox.map((item) => (
-        <div key={item.id} className="list-line">
+        <form
+          key={item.id}
+          className="capture-item"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const id = new FormData(e.currentTarget).get("captureCategory");
+            const category = data.categories?.find((c) => c.id === id && c.status === "active");
+            update({
+              tasks: [{ ...newTask(item.title, localDay(now)), ...assignCategory(category) }, ...data.tasks],
+              inbox: data.inbox.filter((i) => i.id !== item.id),
+            });
+          }}
+        >
           <div className="item-copy">{item.title}</div>
-          <button
-            className="text-action"
-            onClick={() =>
-              update({
-                tasks: [newTask(item.title, localDay(now)), ...data.tasks],
-                inbox: data.inbox.filter((i) => i.id !== item.id),
-              })
-            }
-          >
-            {t("Make task", "حوّل لمهمة")}
-          </button>
-          <button
-            className="icon-button"
-            aria-label={t("Remove idea", "امسح الفكرة")}
-            onClick={() => update({ inbox: data.inbox.filter((i) => i.id !== item.id) })}
-          >
-            <Trash2 size={16} />
-          </button>
-        </div>
+          <div className="op-actions">
+            <select
+              className="op-input"
+              name="captureCategory"
+              aria-label={t("Category for ", "تصنيف ") + item.title}
+            >
+              <CategoryOptions screen={screen} />
+            </select>
+            <button className="text-action">{t("Make task", "حوّل لمهمة")}</button>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t("Remove idea", "امسح الفكرة")}
+              onClick={() => update({ inbox: data.inbox.filter((i) => i.id !== item.id) })}
+            >
+              <Trash2 size={16} />
+            </button>
+          </div>
+        </form>
       ))}
     </section>
   );
@@ -167,7 +179,10 @@ function Agenda({ screen }: { screen: Screen }) {
         .filter((task) => task.date === day && !task.done && !task.archived)
         .map((task) => (
           <div className="list-line" key={task.id}>
-            <div className="item-copy">{nameOf(task, locale)}</div>
+            <div className="item-copy">
+              {nameOf(task, locale)}
+              {task.category && <small className="meta">{task.category}</small>}
+            </div>
             <span className="meta">
               {t("Due", "ميعاد")} {task.dueTime}
             </span>
@@ -206,10 +221,11 @@ function Agenda({ screen }: { screen: Screen }) {
               <select name="task" defaultValue={edit.taskId ?? ""}>
                 <option value="">{t("None", "مفيش")}</option>
                 {data.tasks
-                  .filter((task) => !task.archived)
+                  .filter((task) => !task.archived || task.id === edit.taskId)
                   .map((task) => (
                     <option key={task.id} value={task.id}>
                       {nameOf(task, locale)}
+                      {task.category && " · " + task.category}
                     </option>
                   ))}
               </select>

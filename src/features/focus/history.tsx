@@ -5,6 +5,8 @@ import { Plus } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { digits, minute, pauseClock, totalTime, type Interval } from "./clock";
 import { habitSources, localDay, nameOf, timeOf, type Entry, type Screen } from "../workspace/model";
+import { assignCategory } from "../planning/categories";
+import { CategoryOptions, categoryLabel } from "../planning/category-controls";
 
 function localValue(ms: number) {
   return new Date(ms - new Date(ms).getTimezoneOffset() * minute).toISOString().slice(0, 19);
@@ -84,7 +86,7 @@ function EntryForm({ screen, entry, close }: { screen: Screen; entry: Entry; clo
                 value={row.taskId ?? ""}
                 onChange={(e) => {
                   const task = data.tasks.find((i) => i.id === e.target.value);
-                  apply(index, { taskId: task?.id ?? null, category: task?.category });
+                  apply(index, { taskId: task?.id ?? null, category: task?.category, categoryId: task?.categoryId });
                 }}
               >
                 <option value="">{t("Unassigned", "من غير مهمة")}</option>
@@ -92,9 +94,16 @@ function EntryForm({ screen, entry, close }: { screen: Screen; entry: Entry; clo
                   .filter((task) => !task.archived || task.id === row.taskId)
                   .map((task) => (
                     <option key={task.id} value={task.id}>
-                      {nameOf(task, locale)}
+                      {nameOf(task, locale)}{task.category && " · " + task.category}
                     </option>
                   ))}
+              </select>
+            </label>
+            <label>
+              {t("Recorded category", "التصنيف المسجّل")}
+              <select name={"category" + index} value={row.categoryId ?? ""} onChange={(e) =>
+                apply(index, assignCategory(data.categories?.find((c) => c.id === e.target.value)))}>
+                <CategoryOptions screen={screen} current={row.categoryId} />
               </select>
             </label>
             {(["from", "to"] as const).map((key) => (
@@ -217,6 +226,8 @@ export function History({ screen, entries }: { screen: Screen; entries?: Entry[]
           .map((id) => data.tasks.find((task) => task.id === id))
           .filter((item) => !!item);
         const label = tasks.map((task) => nameOf(task, locale)).join(" · ") || t("Open focus", "تركيز حر");
+        const categories = [...new Set(entry.intervals.map((i) => i.categoryId))]
+          .map((id) => categoryLabel(t, data.categories?.find((c) => c.id === id)));
         return (
           <div className="list-line" key={entry.id}>
             <button className="item-copy item-link" onClick={() => setEdit(entry)}>
@@ -225,6 +236,7 @@ export function History({ screen, entries }: { screen: Screen; entries?: Entry[]
                 {entry.day} · {timeOf(entry.finished, locale)} {entry.activity}{" "}
                 {entry.rating ? " · " + entry.rating + "/5" : ""}
               </small>
+              <small className="meta">{categories.join(" · ")}</small>
               {entry.note && <span className="meta">{entry.note}</span>}
             </button>
             <bdi dir="ltr">{digits(totalTime(entry.intervals))}</bdi>

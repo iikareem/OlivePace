@@ -7,19 +7,47 @@ import { emptyData, newTask, type Data } from "../workspace/model";
 import { sampleData } from "../workspace/sample";
 import { recurring } from "./planning";
 import {
-  archiveCategory, assignCategory, categoryName, createCategory, duplicateTask, migrateCategories,
-  moveCategory, moveTasks, removeCategory, reorderTasks, saveCategory, taskState, toggleDone,
+  archiveCategory,
+  assignCategory,
+  categoryName,
+  createCategory,
+  duplicateTask,
+  migrateCategories,
+  moveCategory,
+  moveTasks,
+  removeCategory,
+  reorderTasks,
+  saveCategory,
+  taskState,
+  toggleDone,
+  undoPlan,
+  resolveTaskCategory,
 } from "./categories";
 
 const now = +new Date("2026-10-01T10:00");
 const at = (n: number) => now + n * minute;
+it("uses existing names during inline creation and undoes a move at the current time", () => {
+  const { data, a, b, first } = setup();
+  expect(resolveTaskCategory(data, " WORK ", now)?.category?.id).toBe(b.id);
+  expect(resolveTaskCategory(data, "Coffee", now)?.patch.categories).toHaveLength(3);
+  Object.assign(data, startFocus(data, first.id, now));
+  const previous = { ...data };
+  Object.assign(data, removeCategory(data, a.id, b.id, at(3)));
+  Object.assign(data, undoPlan(data, previous, at(5)));
+  expect(data.tasks).toEqual(previous.tasks);
+  expect(data.clock?.intervals.map((s) => s.categoryId)).toEqual([a.id, b.id]);
+  expect(data.clock?.since).toBe(at(5));
+  expect(data.clock?.categoryId).toBe(a.id);
+});
 function setup() {
   const a = createCategory("Personal Development", now);
   const b = createCategory("Work", now, 1);
   const first = { ...newTask("Read", "2026-10-01"), queued: true, ...assignCategory(a) };
   const second = { ...newTask("Practice", first.date), parent: first.id, ...assignCategory(a) };
   const data: Data = {
-    ...emptyData(), tasks: [first, newTask("Later", ""), second], categories: [a, b],
+    ...emptyData(),
+    tasks: [first, newTask("Later", ""), second],
+    categories: [a, b],
     blocks: [{ id: crypto.randomUUID(), title: "Read", from: now, to: at(60), taskId: first.id }],
   };
   return { data, a, b, first, second };
@@ -32,10 +60,23 @@ it("persists an empty category, normalizes duplicates, edits metadata and preser
   expect(saveCategory(data, { ...extra, name: " wOrK " }, at(2))).toBeNull();
   expect(saveCategory(data, createCategory("PERSONAL\t development", now), now)).toBeNull();
   expect(saveCategory(data, createCategory("Uncategorized", now), now)).toBeNull();
-  Object.assign(data, saveCategory(data, { ...a, name: "Learning", icon: "book", color: "#4059bf", description: "Notes" }, at(2)));
+  Object.assign(
+    data,
+    saveCategory(
+      data,
+      { ...a, name: "Learning", icon: "book", color: "#4059bf", description: "Notes" },
+      at(2),
+    ),
+  );
   Object.assign(data, moveCategory(data, extra.id, a.id, at(3)));
   expect(data.categories?.map((c) => c.id)).toEqual([extra.id, a.id, b.id]);
-  expect(data.categories?.[1]).toMatchObject({ createdAt: now, updatedAt: at(2), name: "Learning", icon: "book", color: "#4059bf" });
+  expect(data.categories?.[1]).toMatchObject({
+    createdAt: now,
+    updatedAt: at(2),
+    name: "Learning",
+    icon: "book",
+    color: "#4059bf",
+  });
   expect(data.tasks[0]?.category).toBe("Learning");
   expect(decodeBackup(encodeBackup(data, now)).categories).toEqual(data.categories);
 });
@@ -71,7 +112,11 @@ it("splits a running task at the move, preserves paused allocations and exports 
   data.clock = resumeClock(data.clock!, at(100));
   Object.assign(data, finishFocus(data, at(105)));
   const spans = data.history[0]!.intervals;
-  expect(spans.map((s) => [s.categoryId, (s.to - s.from) / minute])).toEqual([[a.id, 60], [b.id, 30], [undefined, 5]]);
+  expect(spans.map((s) => [s.categoryId, (s.to - s.from) / minute])).toEqual([
+    [a.id, 60],
+    [b.id, 30],
+    [undefined, 5],
+  ]);
   Object.assign(data, saveCategory(data, { ...a, name: "Study" }, at(106)));
   expect(categoryName(data, spans[0]!)).toBe("Study");
   expect(historyCsv(data)).toContain('"Study"');
@@ -85,7 +130,12 @@ it("moves a selection, preserves links, reorders within the group, and retains c
   expect(data.tasks.map((i) => i.title)).toEqual(["Practice", "Later", "Read"]);
   Object.assign(data, toggleDone(data, first.id, first.date));
   Object.assign(data, moveTasks(data, [first.id, second.id], b.id, at(2)));
-  expect(data.tasks[2]).toMatchObject({ done: true, completedCategoryId: a.id, categoryId: b.id, queued: true });
+  expect(data.tasks[2]).toMatchObject({
+    done: true,
+    completedCategoryId: a.id,
+    categoryId: b.id,
+    queued: true,
+  });
   expect(data.tasks[0]).toMatchObject({ categoryId: b.id, parent: first.id });
   expect(data.blocks[0]!.taskId).toBe(first.id);
   const copy = duplicateTask(data.tasks[2]!);
@@ -93,7 +143,10 @@ it("moves a selection, preserves links, reorders within the group, and retains c
   expect(copy.done).toBe(false);
   expect(copy.completedCategoryId).toBeUndefined();
   expect(copy.categoryId).toBe(b.id);
-  expect(recurring([{ ...data.tasks[2]!, repeat: "daily" }], "2026-10-02")[1]).toMatchObject({ categoryId: b.id, completedCategoryId: undefined });
+  expect(recurring([{ ...data.tasks[2]!, repeat: "daily" }], "2026-10-02")[1]).toMatchObject({
+    categoryId: b.id,
+    completedCategoryId: undefined,
+  });
 });
 it("restores only category-archived tasks, keeps removed history, and rejects broken references", () => {
   const { data, a, b, first, second } = setup();
@@ -116,5 +169,7 @@ it("restores only category-archived tasks, keeps removed history, and rejects br
   expect(dataSchema.safeParse(data).success).toBe(true);
   expect(decodeBackup(encodeBackup(data)).history).toEqual(data.history);
   expect(dataSchema.safeParse({ ...data, categories: [] }).success).toBe(false);
-  expect(dataSchema.safeParse({ ...data, categories: [a, b, { ...a, id: crypto.randomUUID() }] }).success).toBe(false);
+  expect(
+    dataSchema.safeParse({ ...data, categories: [a, b, { ...a, id: crypto.randomUUID() }] }).success,
+  ).toBe(false);
 });
