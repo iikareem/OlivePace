@@ -80,7 +80,7 @@ Install desktop **0.1.1 or later** to share the floating display mode. Moving or
 
 When reconnecting, wait for **Synced** before switching devices. Independent settings and Plan edits can merge automatically. If changes conflict, compare the drafts and download either version before choosing one. Keep local data intact while changes are pending.
 
-**Upgrade note.** Managed categories and advanced Insights are available in this source tree and the local preview. Account sync for this build requires the [category migration](supabase/migrations/20261229203738_managed_categories.sql) and matching web and desktop clients. Older clients retain their existing API and text labels. They cannot display the new category library.
+**Upgrading to 0.2.0.** The local preview includes managed categories and advanced Insights. For account sync, back up the database and apply the [category migration](supabase/migrations/20261229203738_managed_categories.sql) before rolling out the matching web and desktop clients. Finish syncing pending edits on each device before upgrading. Older clients retain their existing API and text labels. They cannot display the new category library.
 
 ## Architecture
 
