@@ -18,6 +18,8 @@ function dateInput(ms: number) {
 
 export function Capture({ screen }: { screen: Screen }) {
   const { data, t, update, now } = screen;
+  const [removing, setRemoving] = useState<string>();
+  const idea = data.inbox.find(item => item.id === removing);
   return (
     <section className="op-panel">
       <h2>{t("Quick capture", "فكرة سريعة")}</h2>
@@ -70,13 +72,29 @@ export function Capture({ screen }: { screen: Screen }) {
               type="button"
               className="icon-button"
               aria-label={t("Remove idea", "امسح الفكرة")}
-              onClick={() => update({ inbox: data.inbox.filter((i) => i.id !== item.id) })}
+              onClick={() => setRemoving(item.id)}
             >
               <Trash2 size={16} />
             </button>
           </div>
         </form>
       ))}
+      {idea && (
+        <Dialog title={t("Remove idea", "امسح الفكرة")} close={() => setRemoving(undefined)} closeLabel={t("Close", "اقفل")}>
+          <p className="my-4"><bdi>{idea.title}</bdi></p>
+          <div className="op-actions">
+            <button className="op-secondary danger" onClick={() => {
+              update({ inbox: data.inbox.filter(item => item.id !== idea.id) });
+              setRemoving(undefined);
+            }}>
+              {t("Confirm removal", "أكّد المسح")}
+            </button>
+            <button className="text-action" onClick={() => setRemoving(undefined)}>
+              {t("Cancel", "إلغاء")}
+            </button>
+          </div>
+        </Dialog>
+      )}
     </section>
   );
 }
@@ -86,6 +104,7 @@ function Agenda({ screen }: { screen: Screen }) {
   const [day, setDay] = useState(localDay(now));
   const [edit, setEdit] = useState<Block | null>(null);
   const [error, setError] = useState(false);
+  const [confirm, setConfirm] = useState(false);
   const stale =
     !!edit?.title &&
     !equivalent(
@@ -95,8 +114,10 @@ function Agenda({ screen }: { screen: Screen }) {
   const close = () => {
     setEdit(null);
     setError(false);
+    setConfirm(false);
   };
   const blocks = blocksOn(data.blocks, day);
+  const archived = new Set(data.tasks.filter(task => task.archived).map(task => task.id));
   const time = (ms: number) => (day !== localDay(ms) ? localDay(ms) + " " : "") + timeOf(ms, locale);
   return (
     <section className="op-panel">
@@ -162,10 +183,16 @@ function Agenda({ screen }: { screen: Screen }) {
               {time(b.from)} – {time(b.to)}
             </bdi>
             {b.title}
+            {b.taskId && archived.has(b.taskId) && (
+              <small className="meta">
+                {t("Restore this task or edit the block to focus.", "رجّع المهمة أو عدّل الفترة عشان تبدأ التركيز.")}
+              </small>
+            )}
           </button>
           <button
             className="icon-button"
             aria-label={t("Start focus", "ابدأ التركيز")}
+            disabled={!!b.taskId && archived.has(b.taskId)}
             onClick={() => {
               update(startFocus(data, b.taskId ?? null, currentTime()));
               go("focus");
@@ -192,6 +219,7 @@ function Agenda({ screen }: { screen: Screen }) {
         <Dialog title={t("Time block", "فترة في التقويم")} close={close} closeLabel={t("Close", "اقفل")}>
           <form
             className="op-form"
+            onChange={() => setConfirm(false)}
             onSubmit={(e) => {
               e.preventDefault();
               if (stale) return;
@@ -278,11 +306,12 @@ function Agenda({ screen }: { screen: Screen }) {
                   className="text-action danger"
                   disabled={stale}
                   onClick={() => {
+                    if (!confirm) return setConfirm(true);
                     update({ blocks: data.blocks.filter((i) => i.id !== edit.id) });
                     close();
                   }}
                 >
-                  {t("Remove", "امسح")}
+                  {confirm ? t("Confirm removal", "أكّد المسح") : t("Remove", "امسح")}
                 </button>
               )}
             </div>

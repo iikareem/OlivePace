@@ -309,12 +309,13 @@ export function resolveTaskCategory(
 
 export function undoPlan(
   data: Data,
-  previous: Pick<Data, "tasks" | "categories">,
+  previous: Pick<Data, "tasks" | "categories"> & { clearedSelection?: string },
   now: number,
 ): Partial<Data> {
   const current = new Map(data.categories?.map((c) => [c.id, c]));
   return {
     ...taskChanges(data, previous.tasks, now),
+    ...(!data.clock && !data.selected && previous.clearedSelection ? { selected: previous.clearedSelection } : {}),
     categories: previous.categories?.map((c) =>
       current.get(c.id)?.status === c.status ? c : { ...c, updatedAt: Math.max(now, c.updatedAt) },
     ),

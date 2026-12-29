@@ -2,14 +2,16 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { prepareDatabase } from "./fixture";
 import { AccountSync, type View } from "../../src/features/sync/controller";
-import { emptyData, newTask, type Data } from "../../src/features/workspace/model";
+import { emptyData, newTask, habitDone, goalProgress, localDay, type Data } from "../../src/features/workspace/model";
 import { defaultLayout } from "../../src/features/workspace/layout";
 import { timerCommand, timerView } from "../../src/features/focus/companion-window";
 import { finishFocus, startFocus } from "../../src/features/focus/actions";
-import { minute, totalTime } from "../../src/features/focus/clock";
+import { minute, readClock, totalTime } from "../../src/features/focus/clock";
 import { quiet } from "../../src/features/focus/sounds";
 import { rewardsFor } from "../../src/features/garden/rewards";
-import { archiveCategory, assignCategory, createCategory, migrateCategories, moveTasks, saveCategory } from "../../src/features/planning/categories";
+import { archiveCategory, assignCategory, createCategory, migrateCategories, moveTasks, saveCategory, toggleDone } from "../../src/features/planning/categories";
+import { decodeBackup, encodeBackup } from "../../src/features/data/backup";
+import { breakdown } from "../../src/features/reports/breakdown";
 import { enqueue, type Stored } from "../../src/features/sync/state";
 
 // Two real controllers and the migrated PostgreSQL database. Only session,
@@ -331,4 +333,57 @@ it("maps an offline v2 cache onto the server backfill before replaying edits", a
     expect(d.tasks[0]).toMatchObject({ category: "Client work", categoryId: existing.id });
     expect(d.history[0]!.intervals[0]!.categoryId).toBe(existing.id);
   }
+});
+
+it("rehearses the portfolio journey and full category backup across two local clients", async () => {
+  const owner = await account();
+  const laptop = await peer(owner);
+  const phone = await peer(owner);
+  laptop.connect();
+  phone.connect();
+  const start = +new Date("2026-10-05T10:00");
+  const day = localDay(start);
+  const work = createCategory("Personal Development", start);
+  const other = createCategory("Ideas", start);
+  const goal = { id: crypto.randomUUID(), title: "Publish a portfolio", milestones: [], due: "", done: false };
+  const habit = { id: crypto.randomUUID(), title: "Work on it", days: [1,3,5], target: 3, since: day, checks: [], rest: [] };
+  const task = { ...newTask("Write the project introduction", day), habits: [habit.id], goals: [goal.id],
+    minutes: 25, ...assignCategory(work) };
+  laptop.sync.update({ categories: [work, other], tasks: [task], goals: [goal], habits: [habit] });
+  await reached(() => expect(phone.data.tasks[0]?.id).toBe(task.id));
+  const appearance = { palette: "classic", theme: "light", locale: "en" } as const;
+  laptop.sync.update(startFocus(laptop.data, task.id, start));
+  await reached(() => expect(phone.data.clock?.taskId).toBe(task.id));
+  const pause = start + 10 * minute;
+  phone.sync.update(timerCommand(phone.data, timerView(phone.data, pause, appearance).revision, "pause", pause)!);
+  await reached(() => expect(laptop.data.clock?.since).toBeNull());
+  const resume = pause + 5 * minute;
+  for (const app of [laptop, phone]) expect(readClock(app.data.clock!, resume).remaining).toBe(15 * minute);
+  laptop.sync.update(timerCommand(laptop.data, timerView(laptop.data, resume, appearance).revision, "resume", resume)!);
+  await reached(() => expect(phone.data.clock?.since).toBe(resume));
+  phone.sync.update(finishFocus(phone.data, resume + 15 * minute));
+  await reached(() => expect(laptop.data.history).toHaveLength(1));
+  const session = laptop.data.history[0]!;
+  const note = "Add the comparison image";
+  laptop.sync.update({ history: [{ ...session, note }] });
+  await reached(() => expect(phone.data.history[0]?.note).toBe(note));
+  for (const app of [laptop, phone]) {
+    expect(habitDone(app.data, habit, day)).toBe(true);
+    expect(goalProgress(app.data, goal)).toBe(0);
+    expect(app.data.tasks[0]?.done).toBe(false);
+    expect(breakdown(app.data, day, "2026-10-06", "categories", {}).rows[0])
+      .toMatchObject({ id: work.id, ms: 25 * minute, average: 25 * minute, sessions: 1, completed: 0 });
+  }
+  phone.sync.update(toggleDone(phone.data, task.id, day));
+  await reached(() => expect(goalProgress(laptop.data, goal)).toBe(1));
+  const saved = encodeBackup(laptop.data);
+  const rewards = rewardsFor(laptop.data);
+  laptop.sync.update(moveTasks(laptop.data, [task.id], other.id, resume + 20 * minute));
+  await reached(() => expect(phone.data.tasks[0]?.categoryId).toBe(other.id));
+  phone.sync.update(decodeBackup(saved), true);
+  await reached(() => expect(laptop.data.tasks[0]?.categoryId).toBe(work.id));
+  expect(laptop.data.categories).toEqual([work, other]);
+  expect(laptop.data.history).toEqual([{ ...session, note }]);
+  expect(rewardsFor(laptop.data)).toEqual(rewards);
+  expect(laptop.data.tasks[0]?.completedCategoryId).toBe(work.id);
 });

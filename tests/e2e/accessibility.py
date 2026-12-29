@@ -4,6 +4,7 @@ from pathlib import Path
 
 from browser import run
 from workspace import Workspace
+from selenium.webdriver.common.keys import Keys
 
 
 def check(driver, port):
@@ -19,8 +20,27 @@ def check(driver, port):
         app.css(f"input[name=theme][value={theme}]").click()
         app.css(f"html[lang='{language}'][data-theme={theme}] .workspace")
         driver.execute_script(axe)
-        for page in sys.argv[1:] or ("today", "focus", "plan", "habits", "goals", "insights", "garden", "settings"):
-            app.go(page, mobile=width < 600)
+        current = None
+        for page in sys.argv[1:] or (
+            "today", "focus", "plan", "plan_categories", "plan_editor", "habits", "goals",
+            "insights", "insights_donut", "insights_table", "garden", "settings",
+        ):
+            route = page.split("_", 1)[0]
+            if route != current:
+                app.go(route, mobile=width < 600)
+                current = route
+            if route == "plan":
+                view = "first-child" if page == "plan" else "last-child"
+                app.press(app.css(f".task-board .op-tabs button:{view}"))
+                if page == "plan_editor":
+                    app.press(app.css(".category-heading > button:last-child"))
+                    app.css("dialog input[name=name]")
+            if route == "insights":
+                chart = page.split("_")[1] if "_" in page else "bars"
+                app.press(app.css("button[data-group=categories]"))
+                app.press(app.css(f"button[data-chart={chart}]"))
+                if chart == "table":
+                    app.press(app.css("details.category-filter summary"))
             if page == "insights":
                 # Any adjacent hours can become enabled as a session crosses an hour.
                 targets = driver.execute_script("""
@@ -43,6 +63,8 @@ def check(driver, port):
                 raise RuntimeError("axe failed to run")
             results.extend(f"{language}/{page} {rule} {selector[:60]} {detail.splitlines()[-1][:130]}"
                            for rule, selector, detail in issues)
+            if page == "plan_editor":
+                app.css("dialog input[name=name]").send_keys(Keys.ESCAPE)
     if results:
         print("FAIL  " + " | ".join(results[:8]).encode("ascii", "replace").decode())
         raise SystemExit(1)

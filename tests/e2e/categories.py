@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from browser import run
+from selenium.webdriver.common.action_chains import ActionChains
 from workspace import Workspace, Select, Keys, By
 
 
@@ -133,6 +134,78 @@ class Organization(Workspace):
         assert "New lesson" in self.css(".task-picker optgroup[label=Learning]").get_attribute("textContent")
         print("PASS  Plan, duplicates, ordering, bulk undo, archive, removal, restore, capture and focus")
 
+    def safeguards(self):
+        self.go("plan")
+        self.css("input[name=idea]").send_keys("Check an idea", Keys.ENTER)
+        self.press(self.css("button[aria-label='Remove idea']"))
+        assert self.state("data.inbox.length===1"), "Idea removed without confirmation"
+        self.click("Cancel")
+        self.press(self.css("button[aria-label='Remove idea']"))
+        self.click("Confirm removal")
+        assert self.state("!data.inbox.length")
+        self.click("Add block")
+        self.fill("dialog input[name=title]", "Portfolio time")
+        self.choose("dialog select[name=task]", self.state("data.tasks[0].id"))
+        self.click("Save block")
+        self.press(self.css(".task-line button[aria-label^='Task options']"))
+        self.click("Archive")
+        self.click("Confirm archive")
+        start = self.xpath("//button[contains(.,'Portfolio time')]/following-sibling::button")
+        assert not start.is_enabled(), "An archived task could still be started from the agenda"
+        self.click("Undo")
+        assert start.is_enabled(), "Undo failed to reactivate the linked block"
+        assert self.state("data.selected===data.tasks[0].id"), "Undo lost the focus selection"
+        self.press(self.xpath("//button[contains(.,'Portfolio time')]"))
+        self.click("Remove")
+        assert self.state("data.blocks.some(b=>b.title==='Portfolio time')")
+        self.click("Confirm removal")
+        assert self.state("data.blocks.every(b=>b.title!=='Portfolio time') && !!data.tasks[0]")
+        print("PASS  Quick capture cancellation and confirmed block removal")
+
+    def live_move(self):
+        self.go("today")
+        self.click("Add task")
+        self.fill("dialog input[name=title]", "Practice English")
+        self.fill("dialog input[name=category]", "Language practice")
+        self.press(self.css("dialog details summary"))
+        self.press(self.css("dialog button[aria-label='Book']"))
+        self.press(self.css("dialog button[aria-label='Color #5476c4']"))
+        self.click("Save task")
+        source = self.state("data.tasks[0].categoryId")
+        assert self.state("data.categories.some(c=>c.id===data.tasks[0].categoryId && c.icon==='book' && c.color==='#5476c4')")
+        assert "Language practice" in self.css(".task-line button.item-link").text
+        self.press(self.css("button[aria-label='Focus on Practice English']"))
+        clock = self.state("data.clock.id")
+        self.go("plan")
+        self.press(self.css(".task-line button[aria-label='Task options for Practice English']"))
+        destination = self.state("data.categories.find(c=>c.name==='Learning').id")
+        self.choose("select[name=taskDestination]", destination)
+        self.click("Move task")
+        assert self.state("data.clock.intervals[0].categoryId") == source
+        assert self.state("data.clock.categoryId") == destination
+        assert self.state("data.clock.since===data.clock.intervals[0].to")
+        self.go("focus")
+        self.click("Pause")
+        self.go("plan")
+        self.press(self.xpath("//button[span[normalize-space(.)='Practice English']]"))
+        self.fill("dialog input[name=category]", "")
+        self.click("Save task")
+        assert self.state("data.clock.since===null && !data.clock.categoryId && data.clock.intervals.length===2")
+        self.go("focus")
+        self.click("Resume")
+        self.click("Finish")
+        assert self.state("data.history[0].id") == clock
+        assert self.state("data.history[0].intervals.map(i=>i.categoryId||null)") == [source, destination, None]
+        assert self.state("""(() => {
+          const [a,b,c]=data.history[0].intervals;
+          return a.to===b.from && b.to<c.from && a.from<a.to && b.from<b.to && c.from<c.to &&
+            data.history.filter(e=>e.id===data.history[0].id).length===1;
+        })()""")
+        self.go("plan")
+        for done in (True, False):
+            self.press(self.css("button[aria-label='Practice English']"))
+            assert self.state("data.tasks[0].done") == done
+        print("PASS  Inline categories, active and paused moves, contiguous time, finish and reopen")
 
     def insights(self):
         self.d.execute_script("""
@@ -155,9 +228,12 @@ class Organization(Workspace):
         self.click("Donut")
         self.css(".breakdown-donut")
         assert self.css("[data-total=ms]").get_attribute("data-value") == "5400000"
-        self.press(
-            self.xpath("//button[@data-breakdown and contains(.,'Portfolio')]"))
+        donut = self.css(".breakdown-donut svg")
+        self.d.execute_script("arguments[0].scrollIntoView({block:'center'})", donut)
+        radius = round(donut.rect["width"] * 47 / 120)
+        ActionChains(self.d).move_to_element_with_offset(donut, radius, 0).click().perform()
         self.css("[data-depth='1']")
+        assert "Portfolio" in self.css(".drill-trail").text
         self.press(self.css("[data-breakdown]"))
         self.css("[data-depth='2']")
         assert "1:00:00" in self.css(".focus-sessions").text, "Drill-down showed unmatched time"
@@ -285,8 +361,11 @@ class Organization(Workspace):
 
 def check(driver, port):
     app = Organization(driver, port)
-    for case in sys.argv[1:] or ("recovery", "plan", "insights", "dragging", "rtl", "offline"):
-        getattr(app, case)()
+    for case in sys.argv[1:] or ("recovery", "safeguards", "plan", "live_move", "insights", "dragging", "rtl", "offline"):
+        try:
+            getattr(app, case)()
+        except AssertionError as exc:
+            raise AssertionError(f"{case} line {exc.__traceback__.tb_next.tb_lineno} {exc}") from None
 
 
 if __name__ == "__main__":

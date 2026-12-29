@@ -25,7 +25,7 @@ import { taskDrag, TaskRows } from "./task-rows";
 import "./planning.css";
 
 const categoryDrag = "application/x-olivepace-category";
-type PlanSnapshot = Pick<Data, "tasks" | "categories">;
+type PlanSnapshot = Pick<Data, "tasks" | "categories"> & { clearedSelection?: string };
 type Props = {
   screen: Screen;
   edit: (task: Task) => void;
@@ -81,7 +81,11 @@ export function TaskBoard({ screen, edit, times, byCategory }: Props) {
     setUndo(
       reversible
         ? {
-            before: { tasks: data.tasks, categories: data.categories },
+            before: {
+              tasks: data.tasks,
+              categories: data.categories,
+              clearedSelection: patch.selected === null ? (data.selected ?? undefined) : undefined,
+            },
             after: { tasks: patch.tasks ?? data.tasks, categories: patch.categories ?? data.categories },
           }
         : undefined,
