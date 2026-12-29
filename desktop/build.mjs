@@ -46,7 +46,7 @@ const frontend = {
     "process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(publishable),
   },
 };
-const compiled = await build({ ...frontend, write: false });
+const compiled = await build({ ...frontend, write: false, metafile: true });
 for (const file of compiled.outputFiles) {
   if (/olivepace:preview:v1|Write the project introduction|sb_secret_[a-zA-Z0-9_-]+/.test(file.text))
     throw new Error("Private or preview fixture in packaged client");
@@ -59,8 +59,16 @@ const boot = await build({
 const { appearanceBoot } = await import("data:text/javascript;base64," +
   Buffer.from(boot.outputFiles[0].contents).toString("base64"));
 await writeFile(join(ui, "boot.js"), appearanceBoot);
-const css = await Promise.all(["app/globals.css", "features/workspace/workspace.css", "features/focus/floating.css"]
-  .map((name) => readFile(join(root, "src", name), "utf8")));
+// The desktop entry does not import the Next layout. Keep its global rules
+// and workspace base first, then follow actual shared component CSS imports.
+const sheets = new Set([
+  join(root, "src/app/globals.css"),
+  join(root, "src/features/workspace/workspace.css"),
+  ...Object.keys(compiled.metafile.inputs)
+    .filter(name => name.endsWith(".css"))
+    .map(name => resolve(desktop, name)),
+]);
+const css = await Promise.all([...sheets].map(path => readFile(path, "utf8")));
 const styles = await postcss([tailwind({ base: root, optimize: true })]).process(
   css.join("\n") + '\n@source "../../desktop/dashboard.tsx";', { from: join(root, "src/app/globals.css") },
 );

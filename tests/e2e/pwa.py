@@ -71,7 +71,14 @@ def production_checks(driver, port, server):
           }).catch(()=>done(false));
     """)
     assert waiting, "A worker update did not wait for the open workspace"
-    driver.get("about:blank")
+    # Navigating the same tab away can keep its controlled document alive in
+    # the back/forward cache. Close the actual app tab before reopening it.
+    app = driver.current_window_handle
+    driver.switch_to.new_window("tab")
+    fresh = driver.current_window_handle
+    driver.switch_to.window(app)
+    driver.close()
+    driver.switch_to.window(fresh)
     driver.get(origin + "/manifest.webmanifest")
     wait.until(lambda d: d.execute_script(
         "return navigator.serviceWorker.controller?.scriptURL.endsWith('?upgrade=1')"),

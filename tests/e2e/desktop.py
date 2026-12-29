@@ -27,6 +27,12 @@ def verify(driver, _):
     for source in ("dist", "electron/dist/ui"):
         folder = root / source
         assert (folder / "floating.html").is_file(), "Build desktop assets first"
+        styles = (folder / "style.css").read_text(encoding="utf-8")
+        for selector in (".task-board", ".category-mark", ".category-section", ".report-controls", ".breakdown-donut"):
+            assert selector in styles, f"{source} missing shared selector {selector}"
+        bundle = (folder / "dashboard.js").read_text(encoding="utf-8")
+        assert all(name in bundle for name in ("olive_read_v3", "olive_commit_v3", "insightChart", "categoryId"))
+        print("PASS  Built dashboard", source, "includes Plan, Insights and sync endpoints")
         with ThreadingHTTPServer(("127.0.0.1", 0), partial(Assets, directory=str(folder))) as server:
             Thread(target=server.serve_forever, daemon=True).start()
             try:
