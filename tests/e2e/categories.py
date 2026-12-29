@@ -1,5 +1,6 @@
 """Synthetic Plan and Insights journeys, using a fresh local Chrome profile."""
 import sys
+import subprocess
 
 from browser import run
 from workspace import Workspace, Select, Keys, By
@@ -92,9 +93,158 @@ class Organization(Workspace):
         print("PASS  Plan, duplicates, ordering, bulk undo, archive, removal, restore, capture and focus")
 
 
+    def insights(self):
+        self.d.execute_script("""
+          const key='olivepace:preview:v1';
+          const data=JSON.parse(localStorage.getItem(key));
+          const a=data.categories.find(c=>c.name==='Portfolio'), b=data.categories.find(c=>c.name==='Design');
+          const task=data.tasks.find(t=>t.categoryId===a.id);
+          const d=new Date(); d.setDate(0); d.setDate(12); d.setHours(9,0,0,0);
+          const day = new Date(+d - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+          const span=(from,to,c)=>({taskId:task.id, categoryId:c.id, category:c.name, from:+d+60000*from, to:+d+60000*to});
+          data.history=[{id:'split-test',day,mode:'stopwatch',activity:'Study',finished:+d+90*60000,
+            intervals:[span(0,60,a),span(60,90,b)]}];
+          data.insightGroup='tasks'; data.insightChart='bars'; data.language='en';
+          localStorage.setItem(key, JSON.stringify(data));
+          window.dispatchEvent(new StorageEvent('storage', {key}));
+        """)
+        self.go("insights")
+        self.choose("select[name=range]", "lastMonth")
+        self.click("Category")
+        self.click("Donut")
+        self.css(".breakdown-donut")
+        assert self.css("[data-total=ms]").get_attribute("data-value") == "5400000"
+        self.press(
+            self.xpath("//button[@data-breakdown and contains(.,'Portfolio')]"))
+        self.css("[data-depth='1']")
+        self.press(self.css("[data-breakdown]"))
+        self.css("[data-depth='2']")
+        assert "1:00:00" in self.css(".focus-sessions").text, "Drill-down showed unmatched time"
+        self.press(self.css(".focus-sessions .item-link"))
+        assert len(self.d.find_elements(By.CSS_SELECTOR, "dialog .allocation")) == 2
+        self.fill("dialog textarea[name=note]", "Keep both intervals")
+        self.click("Save")
+        assert self.state("data.history[0].intervals.length===2")
+        self.click("Back")
+        self.click("Back")
+        assert Select(self.css("select[name=range]")).first_selected_option.get_attribute("value") == "lastMonth"
+        self.click("Table")
+        self.press(self.css("th[data-sort=ms] button"))
+        assert self.css("th[data-sort=ms]").get_attribute("aria-sort") == "ascending"
+        self.choose("select[name=metric]", "primary")
+        self.click("Bars")
+        assert self.css("[data-total=primary]").get_attribute("data-value") == "1"
+        self.click("Activity")
+        select = self.css("select[name=metric]")
+        assert not select.find_elements(By.CSS_SELECTOR, "option[value=completed]:enabled")
+        self.click("Category")
+        self.choose("select[name=metric]", "ms")
+        self.press(self.css("details.category-filter summary"))
+        for label, total in (("Portfolio", "3600000"), ("Design", "5400000")):
+            self.press(self.xpath(f"//details[contains(@class,'category-filter')]//label[contains(.,'{label}')]/input"))
+            assert self.css("[data-total=ms]").get_attribute("data-value") == total
+        self.choose("select[name=range]", "custom")
+        self.css("input[name=fromDate]")
+        self.click("Donut")
+        self.d.refresh()
+        self.css("button[data-group=categories][aria-pressed=true]")
+        self.css("button[data-chart=donut][aria-pressed=true]")
+        print("PASS  Insights periods, visualization, table sort, nested history, filters and persistence")
+
+
+    def rtl(self):
+        self.d.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {
+            "width": 320, "height": 840, "deviceScaleFactor": 1, "mobile": True,
+        })
+        self.press(self.css("button[lang='ar-EG']"))
+        self.css("html[dir=rtl] .workspace")
+        self.go("plan", mobile=True)
+        self.click("التصنيفات")
+        self.click("تصنيف جديد")
+        self.fill("dialog input[name=name]", "التطوير الشخصي")
+        self.fits("RTL category dialog")
+        assert self.d.execute_script("const d=document.querySelector('dialog');return d.scrollWidth<=d.clientWidth+1")
+        self.click("احفظ التصنيف")
+        self.fits("RTL categories")
+        self.press(self.css(".category-section button[aria-label^='اختيارات تصنيف']"))
+        self.css("dialog button[aria-label='نزّل التصنيف لتحت']").send_keys(Keys.ENTER)
+        self.go("insights", mobile=True)
+        self.choose("select[name=range]", "custom")
+        self.d.execute_script("""
+            const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;
+            set.call(arguments[0], "2020-01-01");
+            arguments[0].dispatchEvent(new Event('input',{bubbles:true}));
+        """, self.css('input[name=fromDate]'))
+        self.press(self.css("details.category-filter summary"))
+        self.press(self.css("button[data-group=categories]"))
+        self.press(self.css("button[data-chart=table]"))
+        self.css(".breakdown-scroll")
+        self.fits("Arabic table and dates")
+        self.press(self.css("button[data-chart=donut]"))
+        self.css(".breakdown-donut")
+        self.fits("Arabic donut")
+        self.press(self.css("input[name=theme][value=dark]"))
+        self.fits("Arabic dark")
+        self.d.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
+        self.press(self.css("button[lang=en]"))
+        print("PASS  320 px Arabic RTL, category keyboard ordering, custom dates, table and donut")
+
+    def dragging(self):
+        self.go("plan")
+        self.click("Categories")
+        groups = self.d.find_elements(By.CSS_SELECTOR, "[data-category]")
+        target = groups[1]
+        source = groups[0]
+        task = source.find_element(By.CSS_SELECTOR, "[data-task]")
+        task_id = task.get_attribute("data-task")
+        target_id = target.get_attribute("data-category")
+        original = source.get_attribute("data-category")
+        drag = """
+          const dt=new DataTransfer();
+          for(const type of ['dragstart','dragover','drop','dragend']){
+            const item=(type==='dragstart'||type==='dragend')?arguments[0]:arguments[1];
+            item.dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer:dt}));
+          }
+        """
+        self.d.execute_script(drag, task, target)
+        self.wait.until(lambda _: self.state(f"data.tasks.find(t=>t.id==='{task_id}').categoryId==='{target_id}'"))
+        self.d.execute_script(drag, source.find_element(By.CSS_SELECTOR, ".category-heading"), target)
+        self.wait.until(lambda _: self.state(f"data.categories[1].id==='{original}'"))
+        print("PASS  Synthetic drag events for tasks and categories")
+
+
+    def offline(self):
+        script = subprocess.run(["node", "-e", """
+            const bundle = require('esbuild').buildSync({entryPoints:['tests/e2e/cache-probe.ts'],
+                platform:'browser',format:'iife',globalName:'CacheTest',bundle:true,write:false,
+                minify:true,define:{'process.env.NEXT_PUBLIC_SUPABASE_URL':'undefined',
+                  'process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY':'undefined'}});
+            process.stdout.write(bundle.outputFiles[0].text);
+        """], check=True, capture_output=True, encoding="utf-8").stdout
+        def network(offline):
+            self.d.execute_cdp_cmd("Network.emulateNetworkConditions", {
+                "offline": offline, "latency": 0, "downloadThroughput": -1, "uploadThroughput": -1,
+            })
+        self.d.execute_cdp_cmd("Network.enable", {})
+        for step in ("seed", "recover"):
+            try:
+                network(True)
+                outcome = self.d.execute_async_script(script + """
+                    const done = arguments[arguments.length-1];
+                    CacheTest[arguments[0]]().then(()=>done('pass'),err=>done(err.message.slice(0,60)));
+                """, step)
+                assert outcome == 'pass', f"Offline {step} failed: {outcome}"
+            finally:
+                network(False)
+            if step == "seed":
+                self.d.refresh()
+                self.css(".workspace")
+        print("PASS  Real IndexedDB offline queue, reload, scoped recovery, merge and backup")
+
+
 def check(driver, port):
     app = Organization(driver, port)
-    for case in sys.argv[1:] or ("plan",):
+    for case in sys.argv[1:] or ("plan", "insights", "dragging", "rtl", "offline"):
         getattr(app, case)()
 
 

@@ -277,7 +277,7 @@ export function TaskList({
         <>
           <div className="op-row justify-between">
             <h2>
-              {today ? t("Today?s tasks", "???? ????????") : t("Focus queue", "????? ???????")}{" "}
+              {today ? t("Today’s tasks", "مهام النهارده") : t("Focus queue", "طابور التركيز")}{" "}
               {!queue && (
                 <small>
                   {items.filter((i) => i.done).length}/{items.length}
@@ -286,7 +286,7 @@ export function TaskList({
             </h2>
             <button className="text-action" onClick={() => setEditor({ ...newTask("", day), queued: queue })}>
               <Plus size={17} />
-              {t("Add task", "??? ????")}
+              {t("Add task", "ضيف مهمة")}
             </button>
           </div>
           <TaskRows screen={screen} items={items} times={times} edit={setEditor} today={today} />

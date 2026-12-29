@@ -194,12 +194,16 @@ function EntryForm({ screen, entry, close }: { screen: Screen; entry: Entry; clo
   );
 }
 
-export function History({ screen, entries }: { screen: Screen; entries?: Entry[] }) {
+export function History({ screen, entries, portions }: {
+  screen: Screen;
+  entries?: Entry[];
+  portions?: Map<string, Interval[]>;
+}) {
   const { data, t, now, locale } = screen;
   const [edit, setEdit] = useState<Entry | null>(null);
   const list = entries ?? data.history;
   return (
-    <section className="op-panel">
+    <section className="op-panel focus-sessions">
       <div className="op-row justify-between">
         <h2>{t("Focus history", "سجل التركيز")}</h2>
         <button
@@ -218,28 +222,34 @@ export function History({ screen, entries }: { screen: Screen; entries?: Entry[]
           {t("Log time", "سجّل وقت")}
         </button>
       </div>
+      {portions && list.length > 0 && <p className="meta">
+        {t("Only matching time is shown. Open a session to edit the full record.",
+          "بنعرض الوقت المطابق بس. افتح الجلسة علشان تعدّل السجل كله.")}
+      </p>}
       {!list.length && (
         <p className="subtle py-3">{t("No focus sessions yet.", "لسه مفيش جلسات تركيز.")}</p>
       )}
       {list.map((entry) => {
-        const tasks = [...new Set(entry.intervals.map((i) => i.taskId))]
+        const displayed = portions?.get(entry.id) ?? entry.intervals;
+        const through = displayed.at(-1)?.to ?? entry.finished;
+        const tasks = [...new Set(displayed.map((i) => i.taskId))]
           .map((id) => data.tasks.find((task) => task.id === id))
           .filter((item) => !!item);
         const label = tasks.map((task) => nameOf(task, locale)).join(" · ") || t("Open focus", "تركيز حر");
-        const categories = [...new Set(entry.intervals.map((i) => i.categoryId))]
+        const categories = [...new Set(displayed.map((i) => i.categoryId))]
           .map((id) => categoryLabel(t, data.categories?.find((c) => c.id === id)));
         return (
           <div className="list-line" key={entry.id}>
             <button className="item-copy item-link" onClick={() => setEdit(entry)}>
               {label}
               <small className="meta">
-                {entry.day} · {timeOf(entry.finished, locale)} {entry.activity}{" "}
+                {portions ? localDay(through - 1) : entry.day} · {timeOf(through, locale)} {entry.activity}{" "}
                 {entry.rating ? " · " + entry.rating + "/5" : ""}
               </small>
               <small className="meta">{categories.join(" · ")}</small>
               {entry.note && <span className="meta">{entry.note}</span>}
             </button>
-            <bdi dir="ltr">{digits(totalTime(entry.intervals))}</bdi>
+            <bdi dir="ltr">{digits(totalTime(displayed))}</bdi>
           </div>
         );
       })}
