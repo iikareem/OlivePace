@@ -31,10 +31,10 @@ The [hosted app](https://olivepace.vercel.app/today) requires sign-in. The [loca
 | Area | Capabilities |
 | --- | --- |
 | **Focus** | Choose Pomodoro, Stopwatch, or Flowtime. Set a daily target, see the estimated finish time, and pause or switch tasks without losing recorded time. |
-| **Plan** | Organize tasks with subtasks, categories, priorities, estimates, due dates, and recurrence. Schedule time blocks or capture an idea without leaving a session. |
-| **Build habits** | Pick active days, rest days, and weekly targets. Check in manually or let a linked focus session count toward a habit. |
+| **Plan** | Switch between lists and collapsible categories. Organize subtasks, priorities, estimates, due dates, and recurrence. Schedule time blocks or capture an idea without leaving a session. |
+| **Build habits** | Pick active days, rest days, and weekly targets. Check in manually or through focus. Archive and restore habits while keeping their task links and history. |
 | **Reach goals** | Break a goal into milestones, connect related tasks, and track completion as work progresses. |
-| **Review your time** | Explore daily and hourly focus, compare estimates with actual time, and drill into tasks, categories, or activities. Write weekly and monthly reflections. |
+| **Review your time** | Compare time, sessions, and task completions in bars, a donut, or a sortable table. Open the records behind a result and write weekly and monthly reflections. |
 | **Grow a garden** | Earn optional rewards, unlock cosmetic items, and watch a companion react to focus, breaks, and achievements. Every productivity feature works with rewards off. |
 
 ## Screenshots
@@ -62,13 +62,25 @@ Select **Use this device** in Settings to receive alerts there from the next pha
 
 </details>
 
+## From Plan to Insights
+
+In **Plan**, create a category before adding any tasks, or enter a new category name while editing a task. Set a color and icon, then drag items or use the move buttons to change their order. **Select tasks** moves several items at once. Unassigned work stays in **Uncategorized**. When removing a category, choose a destination or archive the category with its tasks. The status filter lets you recover archived and removed tasks.
+
+In **Insights**, choose a period from today through this year, or enter a custom date range. Filter by one or more categories, then open a category, a task, and its matching sessions. Switching charts keeps the current filters. OlivePace remembers the grouping and chart style.
+
+If you spend 60 minutes on a task in Personal Development and then move it to Work for 30 minutes, the report keeps **60 minutes in Personal Development and 30 in Work**. Renaming a category updates its label throughout the history. Editing a recorded interval explicitly can change its attribution.
+
+The session chart counts each session once under its longest matching contribution, using the earliest interval to break ties. The table also shows every session that touched each row. Activity reports omit task completions because activities are recorded on sessions. Open task counts reflect the present. Calendar filters use the viewing device’s local time.
+
 ## Sync across web and desktop
 
 Sign in to the same account on each device. Start a timer on the web, pause it on desktop, and resume from either one. Both clients use the same session ID, active intervals and focus history. They also share tasks, habits, goals, dashboard layouts, themes, language, sounds and the selected floating timer mode.
 
 Install desktop **0.1.1 or later** to share the floating display mode. Moving or closing a window, granting notification permission, setting OS shortcuts and launching at startup remain local to each device. Choose one alerting device in Settings.
 
-When reconnecting, wait for **Synced** before switching devices. Independent settings changes merge automatically. If both devices edited the same setting, review the conflict before choosing a version. Keep local data intact while changes are pending.
+When reconnecting, wait for **Synced** before switching devices. Independent settings and Plan edits can merge automatically. If changes conflict, compare the drafts and download either version before choosing one. Keep local data intact while changes are pending.
+
+**Upgrade note.** Managed categories and advanced Insights are available in this source tree and the local preview. Account sync for this build requires the [category migration](supabase/migrations/20261229203738_managed_categories.sql) and matching web and desktop clients. Older clients retain their existing API and text labels. They cannot display the new category library.
 
 ## Architecture
 
@@ -130,7 +142,9 @@ On Linux use `--bundles appimage,deb`. On macOS use `--bundles app`. Tauri write
 
 The service worker caches the public shell and assets. Private workspace data and pending edits stay in an IndexedDB cache scoped to the project and account. Sign-out clears that account’s device cache. Save a backup before resolving conflicts or signing out with pending edits.
 
-Export focus intervals as CSV or download a versioned JSON backup. Restore previews the data, pauses the timer, and asks for confirmation before replacing the workspace. Exports exclude credentials but can contain personal information. Account deletion removes the Auth user and associated database records. Files you previously downloaded remain on your device.
+CSV exports include a row for each focus interval, its task and category IDs, and UTC timestamps. Version 2 JSON backups preserve empty categories, task links, history, and view preferences. Version 1 backups still import. OlivePace upgrades each historical interval from its own recorded label. For older dated completions, the category available at upgrade is the only recorded assignment.
+
+Finish any active timer before restoring. Review the backup and confirm replacement. A change on another device invalidates an open preview. A timer included in a backup returns paused. Exports exclude credentials but can contain personal information. Account deletion removes the Auth user and associated database records. Files you previously downloaded remain on your device.
 
 ## Verify
 
@@ -157,6 +171,7 @@ npm run test:e2e
 | --- | --- |
 | `npm run test:e2e` | Run the local preview smoke test with Python Selenium and headless Chrome |
 | `npm run test:workspace` | Exercise linked tasks, timers, habits, goals, scheduling, reviews, two-tab conflicts, preferences and restore |
+| `npm run test:categories` | Check category management, timed moves, drill-down, Arabic layouts, stale restores, and offline IndexedDB recovery |
 | `npm run test:layout` | Check English, Arabic, RTL, light and dark modes, widths and keyboard navigation |
 | `python tests/e2e/identity.py` | Measure Classic, custom layouts, timer colors and the shared banner in both directions |
 | `python tests/e2e/personalization.py` | Exercise appearance, offline sound, tab ownership, native browser PiP and fallback. Pass a case name for a targeted check |
