@@ -18,14 +18,14 @@ export function startFocus(data: Data, id: string | null, now: number): Partial<
       const completed = finishFocus(data, now);
       return { ...completed, ...startFocus({ ...data, ...completed, clock: null }, id, now) };
     }
-    if (data.clock.taskId === id) return { selected: id };
-    return { selected: id, clock: switchTask(data.clock, id, now, task?.category) };
+    if (data.clock.taskId === id && data.clock.categoryId === task?.categoryId) return { selected: id };
+    return { selected: id, clock: switchTask(data.clock, id, now, task?.category, task?.categoryId) };
   }
   const settings = data.oneOff ?? data.profile;
   const { mode, duration, activity } = settings;
   const clock = createClock(mode, "focus", mode === "pomodoro" ? duration : null, id, now);
   return {
-    clock: { ...clock, alertDevice: data.alertDevice, settings, category: task?.category, activity },
+    clock: { ...clock, alertDevice: data.alertDevice, settings, category: task?.category, categoryId: task?.categoryId, activity },
     selected: id,
     suggestion: 0,
     breakProfile: undefined,

@@ -197,8 +197,8 @@ export class AccountSync {
 
   private async fetchRemote() {
     const requested = Date.now();
-    const { data, error } = await this.client.rpc("olive_read_v2", {
-      p_since: this.cache?.format === 2 ? this.cache.revision : null,
+    const { data, error } = await this.client.rpc("olive_read_v3", {
+      p_since: this.cache?.format === 3 ? this.cache.revision : null,
       p_owner: this.owner,
       p_device: this.device,
       p_alerts: this.cache?.alerts ?? null,
@@ -215,18 +215,18 @@ export class AccountSync {
 
   private applyRemote(remote: Remote) {
     if (this.disposed || this.expired) return;
-    // A v1 client can have the latest revision without the new preference.
+    // An old client can have the same revision without category IDs.
     // Refresh its base once, keeping every pending local operation.
     const cached = this.cache;
     const next = cached
-      ? cached.format !== 2 && remote.revision === cached.revision && remote.record
+      ? cached.format !== 3 && remote.revision === cached.revision && remote.record
         ? { ...cached, base: remote.record }
         : reconcile(cached, remote)
-      : { owner: this.owner, revision: remote.revision, base: remote.record ?? emptyData(), queue: [] };
+      : { owner: this.owner, revision: remote.revision, base: remote.record ?? { ...emptyData(), categories: [] }, queue: [] };
     if (next === null) {
       this.remote = remote;
       this.status("conflict");
-    } else if (next !== cached || cached?.format !== 2) void this.store({ ...next, format: 2 });
+    } else if (next !== cached || cached?.format !== 3) void this.store({ ...next, format: 3 });
   }
 
   update = (patch: Partial<Data>, replace = false) => {
@@ -316,7 +316,7 @@ export class AccountSync {
             return;
           }
           const payload = commitPayload(current, parsed.data);
-          const { data, error, status } = await this.client.rpc("olive_commit_v2", payload);
+          const { data, error, status } = await this.client.rpc("olive_commit_v3", payload);
           if (error) {
             if (status >= 400 && status < 500 && ![401, 403, 408, 425, 429].includes(status)) {
               await this.rejectDraft();

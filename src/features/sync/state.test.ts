@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { recurring } from "../planning/planning";
+import { createCategory, assignCategory, moveTasks } from "../planning/categories";
 import { emptyData, newTask } from "../workspace/model";
 import { autoAdvance, startFocus } from "../focus/actions";
 import { quiet } from "../focus/sounds";
@@ -187,4 +188,17 @@ it("adopts a matching scheduled occurrence and its completion from the first dev
   expect(materialize(winner).tasks).toEqual(desktop);
   const next = stageChange(winner, { daily: 65 })!;
   expect(acknowledge(next, next.queue[0]!.id, 2).base.daily).toBe(65);
+});
+
+it("does not silently attach an offline task move to another device's new running allocation", () => {
+  const cache = fresh();
+  const a = createCategory("School", 0), b = createCategory("Personal", 0);
+  const task = { ...newTask("Study", ""), ...assignCategory(a) };
+  cache.base = { ...cache.base, categories: [a, b], tasks: [task] };
+  const moved = enqueue(cache, moveTasks(cache.base, [task.id], b.id, 1500));
+  const running = { ...cache.base, ...startFocus(cache.base, task.id, 1000) };
+  expect(reconcile(moved, { owner: cache.owner, revision: 1, record: running, serverMs: 2000 })).toBeNull();
+  const start = enqueue(cache, startFocus(cache.base, task.id, 1000));
+  expect(reconcile(start, { owner: cache.owner, revision: 1, record: materialize(moved), serverMs: 2000 })).toBeNull();
+  expect(materialize(moved).tasks[0]?.categoryId).toBe(b.id);
 });

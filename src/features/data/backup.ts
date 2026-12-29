@@ -4,8 +4,9 @@ import { items, rewardRules, rewardsFor } from "../garden/rewards";
 import { currentTime } from "../sync/clock-source";
 import type { Data } from "../workspace/model";
 import { dataSchema } from "./schema";
+import { categoryName, migrateCategories } from "../planning/categories";
 
-const backup = z.strictObject({ version: z.literal(1), data: dataSchema });
+const backup = z.strictObject({ version: z.union([z.literal(1), z.literal(2)]), data: dataSchema });
 export function encodeBackup(data: Data, now = currentTime()) {
   const record = { ...data, notifications: false, clock: data.clock ? pauseClock(data.clock, now) : null };
   delete record.alertDevice;
@@ -13,7 +14,9 @@ export function encodeBackup(data: Data, now = currentTime()) {
     record.clock = { ...record.clock };
     delete record.clock.alertDevice;
   }
-  return JSON.stringify({ version: 1, data: record });
+  const version = data.categories || data.planView || data.insightGroup || data.insightChart ||
+    data.tasks.some((task) => task.removed || task.completedCategoryId !== undefined) ? 2 : 1;
+  return JSON.stringify({ version, data: record });
 }
 
 // IDs are relative to the workspace. The server assigns the verified owner.
@@ -67,7 +70,7 @@ export function decodeBackup(raw: string): Data {
   data.notifications = false;
   delete data.alertDevice;
   if (data.clock) delete data.clock.alertDevice;
-  return data;
+  return dataSchema.parse(migrateCategories(data, currentTime()));
 }
 
 // Corrected history can leave an existing owner with previously earned items.
@@ -94,7 +97,7 @@ function csvField(value: unknown) {
 export function historyCsv(data: Data) {
   const names = new Map(data.tasks.map((item) => [item.id, item.title]));
   const lines = [
-    "session,mode,start_utc,end_utc,active_seconds,task,task_category,activity_category,rating,note",
+    "session,mode,start_utc,end_utc,active_seconds,task,task_category,activity_category,rating,note,task_id,category_id",
   ];
   for (const entry of data.history)
     for (const span of entry.intervals)
@@ -106,10 +109,12 @@ export function historyCsv(data: Data) {
           new Date(span.to).toISOString(),
           (span.to - span.from) / 1000,
           names.get(span.taskId ?? ""),
-          span.category,
+          categoryName(data, span),
           entry.activity,
           entry.rating,
           entry.note,
+          span.taskId,
+          span.categoryId,
         ]
           .map(csvField)
           .join(","),

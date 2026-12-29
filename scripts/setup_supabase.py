@@ -284,6 +284,7 @@ class Project:
         request(url + "profiles?select=user_id&limit=1", headers, deny=True)
         request(url + "rpc/olive_read", headers, body=b"{}", deny=True)
         request(url + "rpc/olive_read_v2", headers, body=b"{}", deny=True)
+        request(url + "rpc/olive_read_v3", headers, body=b"{}", deny=True)
         return "anonymous profile and RPC access denied"
 
     def inspect(self, checks):

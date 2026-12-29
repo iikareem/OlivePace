@@ -18,6 +18,7 @@ import {
   stageChange,
   type Stored,
 } from "../../src/features/sync/state";
+import { assignCategory, createCategory } from "../../src/features/planning/categories";
 import { emptyData, newTask } from "../../src/features/workspace/model";
 
 const db = new PGlite();
@@ -417,3 +418,79 @@ it("preserves offline work, resolves conflicting edits, and accepts later mutati
   expect(await post(phone)).toEqual({ status: "ok", revision: 5 });
   expect((await read()).record).toEqual({ ...other, home: "focus" });
 });
+
+it("isolates category IDs, rejects duplicate names atomically and keeps v2 changes compatible", async () => {
+  const other = await newOwner();
+  const owner = await newOwner();
+  const at = +new Date("2026-10-01T12:00");
+  const category = createCategory("Study group", at);
+  const item = { ...newTask("First", ""), ...assignCategory(category) };
+  const data = { ...emptyData(), tasks: [item], categories: [category], insightChart: "donut" as const };
+  const op = crypto.randomUUID();
+  const sql = "select public.olive_commit_v3($1,$2,$3,$4::jsonb,$5::text[]) as receipt";
+  const write = (id: string, rev: number, value: unknown, key = crypto.randomUUID(), fields: string[] | null = null) =>
+    db.query<{ receipt: { status: string } }>(sql, [id, rev, key, JSON.stringify(value), fields]);
+  const get = async (id: string) => (await db.query<{ doc: typeof data }>(
+    "select public.olive_read_v3(null,$1)->'record' as doc", [id])).rows[0]!.doc;
+  await expect(get(other)).rejects.toThrow();
+  await expect(write(other, 0, data)).rejects.toThrow();
+  await expect(db.query("select * from olivepace.task_categories")).rejects.toThrow();
+  await expect(write(owner, 0, { ...data, categories: [category, createCategory(" STUDY   group ", at)] })).rejects.toThrow();
+  expect((await read()).revision).toBe(0);
+  await write(owner, 0, data, op);
+  expect((await write(owner, 0, emptyData(), op)).rows[0]!.receipt.status).toBe("replay");
+  expect(await get(owner)).toMatchObject(data);
+  expect((await read()).record).not.toHaveProperty("categories");
+  expect((await read()).record?.tasks[0]).not.toHaveProperty("categoryId");
+  await db.query("select public.olive_commit_v2($1,1,$2,$3,$4::text[])", [
+    owner, crypto.randomUUID(), JSON.stringify({ tasks: [{ ...newTask("Legacy edit", ""), id: item.id, category: category.name }] }), ["tasks"],
+  ]);
+  expect(await get(owner)).toMatchObject({ tasks: [{ categoryId: category.id, title: "Legacy edit" }], insightChart: "donut" });
+  await expect(write(owner, 2, { categories: [] }, crypto.randomUUID(), ["tasks"])).rejects.toThrow();
+  await impersonate(other);
+  expect(await get(other)).toBeNull();
+  await expect(write(other, 0, { ...data, categories: [] })).rejects.toThrow();
+  expect((await read()).revision).toBe(0);
+  await db.exec("set role anon");
+  await expect(get(owner)).rejects.toThrow();
+  await expect(write(owner, 2, data)).rejects.toThrow();
+  await db.exec("reset role");
+});
+
+it("backfills existing task and historical labels independently and preserves prior credits and revisions", async () => {
+  const local = new PGlite();
+  try {
+    await prepareDatabase(local, migrations.slice(0, -1));
+    const owner = crypto.randomUUID();
+    await local.query("insert into auth.users values ($1,now())", [owner]);
+    await local.query("select set_config('request.jwt.claim.sub',$1,false)", [owner]);
+    const task = { ...newTask("Read", ""), category: " Study  Group " };
+    const d = emptyData();
+    d.tasks = [task, { ...newTask("Quiz", ""), category: "study group" }];
+    d.history = [{ id: crypto.randomUUID(), mode: "manual", finished: 61000, day: "1970-01-01",
+      intervals: [{ from: 1000, to: 61000, taskId: task.id, category: "Library" }] }];
+    Object.assign(d, startFocus(d, task.id, 62000));
+    await local.query("select public.olive_commit_v2($1,0,$2,$3::jsonb)", [owner, crypto.randomUUID(), JSON.stringify(d)]);
+    const original = async () => (await local.query("select id,payload,revision from olivepace.sessions order by id")).rows;
+    const snapshot = await original();
+    await local.exec(migrations.at(-1)!);
+    expect(await original()).toEqual(snapshot);
+    await local.exec("set role authenticated");
+    const result = (await local.query<{ value: { revision: number; record: typeof d } }>(
+      "select public.olive_read_v3(null,$1) as value", [owner])).rows[0]!.value;
+    expect(result.revision).toBe(1);
+    const record = result.record;
+    expect(record.categories).toHaveLength(2);
+    expect(record.tasks[0]!.categoryId).toBe(record.tasks[1]!.categoryId);
+    expect(record.clock?.categoryId).toBe(record.tasks[0]!.categoryId);
+    expect(record.history[0]!.intervals[0]!.categoryId).toBe(record.categories?.find((c) => c.name === "Library")!.id);
+    expect(rewardsFor(record)).toEqual(rewardsFor(d));
+    expect(decodeBackup(encodeBackup(record, 64000)).categories).toEqual(record.categories);
+    await local.query("select public.olive_delete_account($1,'OlivePace')", [owner]);
+    await local.exec("reset role");
+    expect((await local.query("select id from olivepace.task_categories")).rows).toEqual([]);
+    expect((await local.query("select category_id from olivepace.focus_categories")).rows).toEqual([]);
+  } finally {
+    await local.close();
+  }
+}, 30000);

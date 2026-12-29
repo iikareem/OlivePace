@@ -17,6 +17,7 @@ export function recurring(tasks: Task[], through: string) {
         repeat: undefined,
         done: false,
         completed: undefined,
+        completedCategoryId: undefined,
         queued: false,
       });
     }

@@ -16,12 +16,29 @@ export const pages = [
 export type Page = (typeof pages)[number];
 export type Translate = (en: string, ar: string) => string;
 export type Named = { id: string; title: string; ar?: string };
+export const categoryIcons = ["folder", "book", "briefcase", "code", "heart", "leaf", "home", "star", "palette", "coffee"] as const;
+export type Category = {
+  id: string;
+  name: string;
+  description?: string;
+  color: string;
+  icon: (typeof categoryIcons)[number];
+  createdAt: number;
+  updatedAt: number;
+  status: "active" | "archived" | "removed";
+};
+export type InsightGroup = "tasks" | "categories" | "activities";
+export type InsightChart = "bars" | "donut" | "table";
 export type Task = Named & {
   done: boolean;
   date: string;
   minutes: number;
   priority: number;
   category: string;
+  categoryId?: string;
+  completedCategoryId?: string | null;
+  archivedBy?: string;
+  removed?: boolean;
   parent?: string;
   habits?: string[];
   goals?: string[];
@@ -80,6 +97,10 @@ export type Data = {
   floatingDisplay?: Display;
   zone?: string;
   layouts?: Partial<Record<"desktop" | "phone", Widget[]>>;
+  categories?: Category[];
+  planView?: "list" | "categories";
+  insightGroup?: InsightGroup;
+  insightChart?: InsightChart;
   tasks: Task[];
   habits: Habit[];
   goals: Goal[];

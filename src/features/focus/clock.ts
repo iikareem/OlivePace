@@ -1,6 +1,7 @@
 import type { Profile } from "../workspace/model";
 export type Mode = "pomodoro" | "stopwatch" | "flowtime";
-export type Interval = { from: number; to: number; taskId: string | null; category?: string };
+export type Allocation = { category?: string; categoryId?: string };
+export type Interval = Allocation & { from: number; to: number; taskId: string | null };
 export type Clock = {
   id: string;
   mode: Mode;
@@ -17,6 +18,7 @@ export type Clock = {
   settings?: Profile;
   activity?: string;
   category?: string;
+  categoryId?: string;
 };
 
 export const minute = 60_000;
@@ -66,6 +68,7 @@ export function pauseClock(clock: Clock, now: number): Clock {
     to: clock.since + duration,
     taskId: clock.taskId,
     category: clock.category,
+    categoryId: clock.categoryId,
   };
   return {
     ...clock,
@@ -79,8 +82,8 @@ export function resumeClock(clock: Clock, now: number): Clock {
   return { ...clock, since: Math.max(now, clock.intervals.at(-1)?.to ?? clock.started) };
 }
 
-export function switchTask(clock: Clock, taskId: string | null, now: number, category?: string) {
-  const changed = { ...pauseClock(clock, now), taskId, category };
+export function switchTask(clock: Clock, taskId: string | null, now: number, category?: string, categoryId?: string) {
+  const changed = { ...pauseClock(clock, now), taskId, category, categoryId };
   return clock.since === null ? changed : resumeClock(changed, now);
 }
 

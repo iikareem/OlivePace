@@ -2,7 +2,8 @@ import { soundIds } from "../focus/sounds";
 import { palettes } from "../../lib/preferences";
 import { z } from "zod";
 import { items } from "../garden/rewards";
-import type { Data } from "../workspace/model";
+import { categoryIcons, type Data } from "../workspace/model";
+import { isFallback, nameKey } from "../planning/categories";
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,70}$/);
 const day = z.iso.date().refine((d) => d >= "1900-01-01" && d <= "9998-12-31");
@@ -10,6 +11,16 @@ const optionalDay = z.union([day, z.literal("")]);
 const stamp = z.int().min(0).max(253370764799000);
 const label = z.string().trim().min(1).max(180);
 const category = z.string().max(60);
+const categoryRecord = z.strictObject({
+  id: z.uuid(),
+  name: category.refine((name) => !isFallback(name)),
+  description: z.string().max(400).optional(),
+  color: z.string().regex(/^#[\da-fA-F]{6}$/),
+  icon: z.enum(categoryIcons),
+  status: z.enum(["active", "archived", "removed"]),
+  createdAt: stamp,
+  updatedAt: stamp,
+}).refine((c) => c.updatedAt >= c.createdAt);
 const named = { id, title: label, ar: label.optional() };
 const bool = z.boolean();
 const distinct = <T>(values: T[]) => new Set(values).size === values.length;
@@ -34,7 +45,7 @@ const profile = z.strictObject({
   sound: z.enum(["off", "rain", "brown"]),
 });
 const span = z
-  .strictObject({ from: stamp, to: stamp, taskId: id.nullable(), category: category.optional() })
+  .strictObject({ from: stamp, to: stamp, taskId: id.nullable(), category: category.optional(), categoryId: z.uuid().optional() })
   .refine((i) => i.to > i.from);
 const spans = z
   .array(span)
@@ -46,6 +57,10 @@ const task = z.strictObject({
   minutes: z.int().min(0).max(100000),
   priority: z.int().min(0).max(2),
   category,
+  categoryId: z.uuid().optional(),
+  completedCategoryId: z.uuid().nullable().optional(),
+  archivedBy: z.uuid().optional(),
+  removed: bool.optional(),
   parent: id.optional(),
   habits: refs.optional(),
   goals: refs.optional(),
@@ -101,6 +116,7 @@ const clock = z
     settings: profile.optional(),
     activity: category.optional(),
     category: category.optional(),
+    categoryId: z.uuid().optional(),
   })
   .refine((c) => {
     const timed = c.phase === "break" || (c.mode === "pomodoro" && !c.overtime);
@@ -126,6 +142,10 @@ const locale = z.enum(["en", "ar-EG"]);
 export const dataSchema = z
   .strictObject({
     tasks: z.array(task),
+    categories: z.array(categoryRecord).optional(),
+    planView: z.enum(["list", "categories"]).optional(),
+    insightGroup: z.enum(["tasks", "categories", "activities"]).optional(),
+    insightChart: z.enum(["bars", "donut", "table"]).optional(),
     habits: z.array(habit),
     goals: z.array(
       z.strictObject({
@@ -184,9 +204,22 @@ function validLinks(d: Data) {
   if (d.pot && !d.inventory.includes(d.pot)) return false;
   if (d.profiles.some((p) => p.id === "default")) return false;
   const tasks = new Map(d.tasks.map((t) => [t.id, t]));
+  const categories = new Map(d.categories?.map((c) => [c.id, c]));
+  if (categories.size !== (d.categories?.length ?? 0)) return false;
+  if (!distinct([...categories.values()].filter((c) => c.status !== "removed").map((c) => nameKey(c.name)))) return false;
+  if (d.clock?.categoryId && !categories.has(d.clock.categoryId)) return false;
+  if (d.tasks.some((t) => {
+    const category = t.categoryId && categories.get(t.categoryId);
+    return (t.categoryId && (!category || category.status === "removed" ||
+        category.name !== t.category || (category.status === "archived" && !t.archived))) ||
+      (t.completedCategoryId && (!t.done || !categories.has(t.completedCategoryId))) ||
+      (t.removed && !t.archived) ||
+      (t.archivedBy && (!t.archived || t.archivedBy !== t.categoryId || !category || category.status !== "archived"));
+  })) return false;
   const habits = new Set(d.habits.map((h) => h.id));
   const goals = new Set(d.goals.map((g) => g.id));
   const sessions = d.clock ? [...d.history, d.clock] : d.history;
+  if (sessions.some((s) => s.intervals.some((i) => i.categoryId && !categories.has(i.categoryId)))) return false;
   const lists = [
     d.tasks,
     d.habits,

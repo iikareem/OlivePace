@@ -66,7 +66,8 @@ export function DataTools({ screen, replace }: { screen: Screen; replace: (recor
         >
           <p className="my-4">
             {file.tasks.length} {t("tasks", "مهام")} · {file.habits.length} {t("habits", "عادات")} ·{" "}
-            {file.goals.length} {t("goals", "أهداف")} · {file.history.length} {t("sessions", "جلسات")}
+            {file.goals.length} {t("goals", "أهداف")} · {file.history.length} {t("sessions", "جلسات")} ·{" "}
+            {file.categories?.filter((c) => c.status !== "removed").length ?? 0} {t("categories", "تصنيفات")}
           </p>
           {inventory.length < file.inventory.length && (
             <p role="alert">

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Preferences } from "@/lib/preferences";
 import { dataSchema } from "../data/schema";
+import { migrateCategories } from "../planning/categories";
 import { sampleData } from "./sample";
 import { Workspace } from "./workspace";
 import type { Data } from "./model";
@@ -26,8 +27,9 @@ export function Preview({ preferences }: { preferences: Preferences }) {
       }
       try {
         const raw = localStorage.getItem(key);
-        const record: Data = raw ? dataSchema.parse(JSON.parse(raw)) : sampleData(Date.now());
-        if (!raw) localStorage.setItem(key, JSON.stringify(record));
+        const previous: Data = raw ? dataSchema.parse(JSON.parse(raw)) : sampleData(Date.now());
+        const record = migrateCategories(previous, Date.now());
+        if (!raw || record !== previous) localStorage.setItem(key, JSON.stringify(record));
         setData(record);
       } catch {
         setError(true);

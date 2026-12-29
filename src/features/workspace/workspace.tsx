@@ -27,6 +27,7 @@ import { Plan, Capture } from "../planning/plan";
 import { History } from "../focus/history";
 import { TaskList } from "../planning/tasks";
 import { recurring } from "../planning/planning";
+import { migrateCategories } from "../planning/categories";
 import { localDay } from "./model";
 import { Habits, Goals } from "../progress/trackers";
 import { Garden } from "../garden/garden";
@@ -91,8 +92,14 @@ export function Workspace({
 
   useEffect(() => {
     if (!autoUpdates) return;
-    const tasks = recurring(data.tasks, day);
+    // Existing clients may still send text labels. Adopt them once using
+    // the same durable, owner-scoped queue and revision as the rest of the edit.
+    const upgraded = migrateCategories(data, currentTime());
+    const tasks = recurring(upgraded.tasks, day);
     const patch: Partial<Data> = {};
+    if (upgraded.categories !== data.categories) patch.categories = upgraded.categories;
+    if (upgraded.history !== data.history) patch.history = upgraded.history;
+    if (upgraded.clock !== data.clock) patch.clock = upgraded.clock;
     if (tasks !== data.tasks) patch.tasks = tasks;
     if (!data.zone) patch.zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (!data.weekLocale) patch.weekLocale = locale;
@@ -103,17 +110,10 @@ export function Workspace({
     if (Object.keys(patch).length) onChange(patch);
   }, [
     autoUpdates,
-    data.tasks,
+    data,
     day,
-    data.zone,
-    data.weekLocale,
-    data.theme,
-    data.palette,
     palette,
-    data.language,
     device,
-    data.notifications,
-    data.alertDevice,
     locale,
     theme,
     onChange,

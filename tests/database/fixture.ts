@@ -7,7 +7,7 @@ export const migrations = readdirSync("supabase/migrations")
   .map((file) => readFileSync("supabase/migrations/" + file, "utf8"));
 
 // This disposable database fixture supplies an Auth schema, never a login endpoint.
-export async function prepareDatabase(db: PGlite) {
+export async function prepareDatabase(db: PGlite, scripts = migrations) {
   await db.exec(`
     create role anon nologin;
     create role authenticated nologin;
@@ -19,5 +19,5 @@ export async function prepareDatabase(db: PGlite) {
     $$;
     grant usage on schema auth to authenticated;
   `);
-  for (const sql of migrations) await db.exec(sql);
+  for (const sql of scripts) await db.exec(sql);
 }

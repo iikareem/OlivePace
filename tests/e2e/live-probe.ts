@@ -28,7 +28,7 @@ export function install(url: string, key: string) {
   window.fetch = async (input, init) => {
     const target = new URL(input instanceof Request ? input.url : input.toString(), location.href);
     if (target.origin !== origin) return send(input, init);
-    const committing = /^\/rest\/v1\/rpc\/olive_commit(?:_v2)?$/.test(target.pathname);
+    const committing = /^\/rest\/v1\/rpc\/olive_commit(?:_v[23])?$/.test(target.pathname);
     if (committing) {
       const payload = typeof init?.body === "string" ? JSON.parse(init.body) : null;
       // The isolation check deliberately submits an empty, impossible revision.
@@ -39,7 +39,7 @@ export function install(url: string, key: string) {
       }
     }
     const result = await send(input, init);
-    if (!writable && result.ok && /^\/rest\/v1\/rpc\/olive_read(?:_v2)?$/.test(target.pathname)) {
+    if (!writable && result.ok && /^\/rest\/v1\/rpc\/olive_read(?:_v[23])?$/.test(target.pathname)) {
       const remote = (await result.clone().json()) as Remote;
       const stored = remote.record ? undefined : await cached(remote.owner);
       const record = remote.record ?? (stored?.revision === remote.revision ? stored.base : null);
@@ -93,7 +93,7 @@ export async function googleProof(start: number, title: string) {
   if (user?.id !== owner || !user.identities?.some((identity) =>
     identity.provider === "google" && Date.parse(identity.last_sign_in_at ?? "") >= start)) return false;
   const profiles = await client.from("profiles").select("user_id").limit(2);
-  const result = await client.rpc("olive_read_v2", { p_owner: owner });
+  const result = await client.rpc("olive_read_v3", { p_owner: owner });
   const remote = result.data as Remote;
   return profiles.data?.length === 1 && profiles.data[0]?.user_id === owner &&
     !result.error && remote?.owner === owner && remote.record?.tasks.some((task) => task.title === title);
@@ -102,9 +102,9 @@ export async function googleProof(start: number, title: string) {
 export async function isolated(other: string) {
   if (!owner || owner === other) return false;
   const visible = await client.from("profiles").select("user_id").eq("user_id", other);
-  const read = await client.rpc("olive_read_v2", { p_owner: other });
+  const read = await client.rpc("olive_read_v3", { p_owner: other });
   // Even if the owner check regressed, an impossible revision cannot replace data.
-  const write = await client.rpc("olive_commit_v2", {
+  const write = await client.rpc("olive_commit_v3", {
     p_owner: other, p_revision: -1, p_operation: crypto.randomUUID(), p_record: {},
   });
   return !visible.error && visible.data.length === 0 &&
@@ -141,7 +141,7 @@ export function privateEvents() {
 export async function replay(id: string) {
   const record = receipt?.p_record as Partial<Data> | undefined;
   if (!receipt || receipt.p_owner !== owner || record?.history?.[0]?.id !== id) return false;
-  const result = await client.rpc("olive_commit_v2", receipt);
+  const result = await client.rpc("olive_commit_v3", receipt);
   return !result.error && result.data?.status === "replay";
 }
 
@@ -176,6 +176,7 @@ function synthetic(data: Data) {
   const tasks = new Set(data.tasks.map((t) => t.id));
   return [data.tasks, data.habits, data.goals].every((group) =>
     group.every((item) => item.title.startsWith("OP QA "))) &&
+    (data.categories ?? []).every((item) => item.name.startsWith("OP QA ")) &&
     data.history.every((entry) => entry.intervals.every((i) => !!i.taskId && tasks.has(i.taskId))) &&
     !data.blocks.length && !data.inbox.length && !Object.keys(data.reviews).length &&
     !data.profiles.length && !data.clock && !data.oneOff && !data.layouts && data.profile.mode === "pomodoro" &&
@@ -183,7 +184,7 @@ function synthetic(data: Data) {
 }
 
 export async function snapshot(id = "") {
-  const result = await client.rpc("olive_read_v2", { p_owner: owner });
+  const result = await client.rpc("olive_read_v3", { p_owner: owner });
   const remote = result.data as Remote;
   const local = await cached(owner);
   if (result.error || remote?.owner !== owner || !local || local.owner !== owner) return null;

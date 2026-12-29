@@ -20,7 +20,7 @@ export type Stored = {
   alerts?: boolean;
   device?: string;
   rejected?: boolean;
-  format?: 2;
+  format?: 2 | 3;
 };
 
 export function materialize(cache: Stored): Data {
@@ -96,7 +96,7 @@ export function acknowledge(cache: Stored, id: string, revision: number): Stored
 // the control level for independent settings, never for a clock or its history.
 const preferences = new Set<keyof Data>([
   "language", "theme", "palette", "floatingDisplay", "zone", "weekLocale", "daily",
-  "home", "rewards", "shortcuts", "alertDevice", "audio", "layouts",
+  "home", "rewards", "shortcuts", "alertDevice", "audio", "layouts", "planView", "insightGroup", "insightChart",
 ]);
 
 function mergeControls<T extends object>(before: T, local: T, remote: T): T | null {
@@ -205,6 +205,12 @@ export function reconcile(cache: Stored, remote: Remote): Stored | null {
     original = { ...original, ...op.patch };
     if (!Object.keys(patch).length) continue;
     const next = { ...previous, ...patch };
+    // A task move and a timer started elsewhere cannot be ordered reliably
+    // while offline. Keep both drafts instead of assigning time by guesswork.
+    if ((patch.tasks || patch.clock) && next.clock?.phase === "focus" && next.clock.taskId) {
+      const task = next.tasks.find((t) => t.id === next.clock!.taskId);
+      if (task?.categoryId !== next.clock.categoryId) return null;
+    }
     if (!compatible(previous, next)) return null;
     queue.push({ ...op, patch });
     previous = next;

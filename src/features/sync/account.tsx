@@ -19,7 +19,8 @@ function Summary({ data, t }: { data: Data; t: Translate }) {
     <div className="subtle">
       <p>
         {data.history.length} {t("sessions", "جلسات")} · {data.tasks.length} {t("tasks", "مهام")} ·{" "}
-        {data.habits.length} {t("habits", "عادات")}
+        {data.habits.length} {t("habits", "عادات")} ·{" "}
+        {data.categories?.filter((c) => c.status !== "removed").length ?? 0} {t("categories", "تصنيفات")}
       </p>
       {data.clock && (
         <p>

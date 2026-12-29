@@ -9,6 +9,7 @@ import { finishFocus, startFocus } from "../../src/features/focus/actions";
 import { minute, totalTime } from "../../src/features/focus/clock";
 import { quiet } from "../../src/features/focus/sounds";
 import { rewardsFor } from "../../src/features/garden/rewards";
+import { archiveCategory, assignCategory, createCategory, moveTasks, saveCategory } from "../../src/features/planning/categories";
 import type { Stored } from "../../src/features/sync/state";
 
 // Two real controllers and the migrated PostgreSQL database. Only session,
@@ -67,11 +68,11 @@ function device(owner: string, cached?: Stored) {
     channel: () => stream,
     removeChannel() { connected = false; },
     async rpc(name: string, args: Record<string, unknown>) {
-      const read = name === "olive_read_v2";
-      if (!read && name !== "olive_commit_v2") throw new Error("Unexpected endpoint");
+      const read = name === "olive_read_v3";
+      if (!read && name !== "olive_commit_v3") throw new Error("Unexpected endpoint");
       const result = await db.query<{ value: { status?: string; revision: number } }>(
-        read ? "select public.olive_read_v2($1,$2,$3,$4) as value"
-          : "select public.olive_commit_v2($1,$2,$3,$4,$5::text[]) as value",
+        read ? "select public.olive_read_v3($1,$2,$3,$4) as value"
+          : "select public.olive_commit_v3($1,$2,$3,$4,$5::text[]) as value",
         read ? [args.p_since, args.p_owner, args.p_device, args.p_alerts]
           : [args.p_owner, args.p_revision, args.p_operation, JSON.stringify(args.p_record), args.p_fields],
       );
@@ -228,4 +229,51 @@ it("replays a lost finish and synchronizes pauses, a break and rewards without d
   expect(rewardsFor(web.data)).toEqual(rewardsFor(desktop.data));
   expect(web.data.clock).toEqual(desktop.data.clock);
   expect(web.data.rounds).toBe(1);
+});
+
+it("syncs a category move during focus and reconnects an offline rename without moving its history", async () => {
+  const owner = await account();
+  const web = await peer(owner);
+  const desktop = await peer(owner);
+  const now = +new Date("2026-10-01T10:00");
+  const a = createCategory("Learning", now);
+  const b = createCategory("Work", now, 1);
+  const task = { ...newTask("Read", "2026-10-01"), ...assignCategory(a) };
+  web.sync.update({ tasks: [task], categories: [a, b], insightChart: "table", planView: "categories",
+    profile: { ...web.data.profile, mode: "stopwatch" } });
+  await reached(() => expect(web.view.status).toBe("synced"));
+  await desktop.sync.sync();
+  expect(desktop.data).toMatchObject({ categories: [a, b], insightChart: "table", planView: "categories" });
+  desktop.sync.update(startFocus(desktop.data, task.id, now));
+  await reached(() => expect(desktop.view.status).toBe("synced"));
+  await web.sync.sync();
+  web.sync.update(moveTasks(web.data, [task.id], b.id, now + 60 * minute));
+  await reached(() => expect(web.view.status).toBe("synced"));
+  await desktop.sync.sync();
+  expect(desktop.data.clock?.intervals[0]?.categoryId).toBe(a.id);
+  expect(desktop.data.clock?.categoryId).toBe(b.id);
+  desktop.sync.update(finishFocus(desktop.data, now + 90 * minute));
+  await reached(() => expect(desktop.view.status).toBe("synced"));
+  await web.sync.sync();
+  vi.stubGlobal("navigator", { onLine: false });
+  web.sync.update(saveCategory(web.data, { ...a, name: "Personal development" }, now + 91 * minute)!);
+  expect(web.view.status).toBe("offline");
+  vi.stubGlobal("navigator", { onLine: true });
+  desktop.sync.update({ insightGroup: "categories" });
+  await reached(() => expect(desktop.view.status).toBe("synced"));
+  await web.sync.retry();
+  await desktop.sync.sync();
+  expect(desktop.data.history[0]?.intervals.map((s) => s.categoryId)).toEqual([a.id, b.id]);
+  expect(desktop.data.categories?.[0]?.name).toBe("Personal development");
+  expect(web.data.insightGroup).toBe("categories");
+  desktop.sync.update(archiveCategory(desktop.data, b.id, true, now + 92 * minute));
+  await reached(() => expect(desktop.view.status).toBe("synced"));
+  await web.sync.sync();
+  expect(web.data.tasks[0]).toMatchObject({ archivedBy: b.id, archived: true });
+  desktop.sync.update(saveCategory(desktop.data, { ...desktop.data.categories![0]!, name: "Math" }, now + 93 * minute)!);
+  await reached(() => expect(desktop.view.status).toBe("synced"));
+  web.sync.update(saveCategory(web.data, { ...web.data.categories![0]!, name: "Science" }, now + 93 * minute)!);
+  await reached(() => expect(web.view.status).toBe("conflict"));
+  expect(web.data.categories?.[0]?.name).toBe("Science");
+  expect(web.view.remote?.record?.categories?.[0]?.name).toBe("Math");
 });
