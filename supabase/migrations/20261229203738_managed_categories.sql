@@ -2,9 +2,17 @@ begin;
 
 -- Keep the v1/v2 task and interval documents readable by installed clients.
 -- Stable IDs are stored next to the legacy labels, in the same transaction.
+-- Match the app's whitespace rules even under a database locale that treats
+-- non-breaking spaces (for example Arabic or pasted labels) as non-whitespace.
+create function olivepace.category_label(label text) returns text
+language sql immutable strict set search_path='' as $$
+  select btrim(regexp_replace(label,
+    U&'[\0009-\000D\0020\00A0\1680\2000-\200A\2028\2029\202F\205F\3000\FEFF]+',' ','g'));
+$$;
+
 create function olivepace.category_key(label text) returns text
 language sql immutable strict set search_path='' as $$
-  select lower(btrim(regexp_replace(normalize(label, NFC),'[[:space:]]+',' ','g')));
+  select lower(normalize(olivepace.category_label(label), NFC));
 $$;
 
 create table olivepace.task_categories (
@@ -69,7 +77,7 @@ with labels as (
   union all select user_id,category from olivepace.session_intervals
   union all select user_id,payload->>'category' from olivepace.sessions where live
 ), names as (
-  select user_id,olivepace.category_key(label) as key,min(btrim(regexp_replace(label,'[[:space:]]+',' ','g'))) as name
+  select user_id,olivepace.category_key(label) as key,min(olivepace.category_label(label)) as name
   from labels where olivepace.category_key(label) not in ('','uncategorized','من غير تصنيف')
   group by user_id,olivepace.category_key(label)
 ), catalog as (
@@ -208,7 +216,11 @@ begin
       archived_by=(i.value->>'archivedBy')::uuid,
       removed=(i.value->>'removed')::boolean
     from jsonb_array_elements(p_record->'tasks') i
-    where t.user_id=actor and t.id=(i.value->>'id')::uuid;
+    where t.user_id=actor and t.id=(i.value->>'id')::uuid and
+      (t.category_id, t.completed_category_id, t.category_completion_day, t.archived_by, t.removed) is distinct from
+      ((i.value->>'categoryId')::uuid, (i.value->>'completedCategoryId')::uuid,
+       case when i.value ? 'completedCategoryId' then i.value->>'completed' end,
+       (i.value->>'archivedBy')::uuid, (i.value->>'removed')::boolean);
   end if;
   if doc ? 'tasks' or p_record ? 'categories' then
     if exists(
@@ -224,16 +236,26 @@ begin
   end if;
 
   if sessions<>'[]'::jsonb then
-    delete from olivepace.focus_categories where user_id=actor and
-      session_id in (select (value->>'id')::uuid from jsonb_array_elements(sessions));
-    insert into olivepace.focus_categories
+    -- A finish submits the history collection. Keep unchanged allocations in
+    -- place, including rows for renamed or retired categories.
+    with incoming(user_id,session_id,started_ms,category_id,label,task_id) as (
       select actor,(s.value->>'id')::uuid,(i.value->>'from')::bigint,
         (i.value->>'categoryId')::uuid,i.value->>'category',(i.value->>'taskId')::uuid
       from jsonb_array_elements(sessions) s cross join lateral jsonb_array_elements(s.value->'intervals') i
       where i.value ? 'categoryId'
       union all
       select actor,(value->>'id')::uuid,-1,(value->>'categoryId')::uuid,value->>'category',(value->>'taskId')::uuid
-      from jsonb_array_elements(sessions) where value ? 'phase' and value ? 'categoryId';
+      from jsonb_array_elements(sessions) where value ? 'phase' and value ? 'categoryId'
+    ), obsolete as (
+      delete from olivepace.focus_categories old where old.user_id=actor and
+        old.session_id in (select (value->>'id')::uuid from jsonb_array_elements(sessions)) and
+        not exists(select 1 from incoming i where i.session_id=old.session_id and i.started_ms=old.started_ms)
+    )
+    insert into olivepace.focus_categories as saved select * from incoming
+    on conflict(user_id,session_id,started_ms) do update set
+      category_id=excluded.category_id,label=excluded.label,task_id=excluded.task_id
+    where (saved.category_id,saved.label,saved.task_id)
+      is distinct from (excluded.category_id,excluded.label,excluded.task_id);
   end if;
   return receipt;
 end;
@@ -251,7 +273,7 @@ create function public.olive_commit_v3(
 ) returns jsonb language sql security invoker set search_path=''
 return olivepace.commit_categories(p_owner,p_revision,p_operation,p_record,p_fields);
 
-revoke all on function olivepace.category_key(text),olivepace.focus_with_categories(uuid,jsonb),
+revoke all on function olivepace.category_label(text),olivepace.category_key(text),olivepace.focus_with_categories(uuid,jsonb),
   olivepace.legacy_focus(jsonb),olivepace.read_categories(bigint,uuid,uuid,boolean),
   olivepace.commit_categories(uuid,bigint,uuid,jsonb,text[]),public.olive_read_v3(bigint,uuid,uuid,boolean),
   public.olive_commit_v3(uuid,bigint,uuid,jsonb,text[]) from public,anon,authenticated;

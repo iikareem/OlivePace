@@ -173,3 +173,43 @@ it("restores only category-archived tasks, keeps removed history, and rejects br
     dataSchema.safeParse({ ...data, categories: [a, b, { ...a, id: crypto.randomUUID() }] }).success,
   ).toBe(false);
 });
+
+it("adopts a legacy edit under an archived name without losing recoverable tasks", () => {
+  const { data, a, first } = setup();
+  Object.assign(data, archiveCategory(data, a.id, true, at(1)));
+  const fresh = { ...newTask("Offline capture", ""), category: " personal   development  " };
+  data.tasks.push(fresh);
+  const adopted = migrateCategories(data, at(5));
+  expect(dataSchema.safeParse(adopted).success).toBe(true);
+  expect(adopted.categories?.find((c) => c.id === a.id)?.status).toBe("active");
+  expect(adopted.tasks.find((t) => t.id === first.id)).toMatchObject({ archived: true });
+  expect(adopted.tasks.at(-1)).toMatchObject({ categoryId: a.id, category: a.name });
+  expect(migrateCategories(adopted, at(6))).toBe(adopted);
+});
+
+it.each(["pomodoro", "flowtime", "stopwatch"] as const)(
+  "keeps %s history exact across a legacy move, rename and pause",
+  (mode) => {
+    const { data, a, b, first } = setup();
+    data.profile = { ...data.profile, mode };
+    Object.assign(data, startFocus(data, first.id, now));
+    // An older client changed just the label. Split at first observation, once.
+    data.tasks[0] = { ...first, category: b.name, categoryId: undefined };
+    const next = migrateCategories(data, at(4));
+    expect(next.clock?.intervals).toEqual([
+      { from: now, to: at(4), taskId: first.id, category: a.name, categoryId: a.id },
+    ]);
+    expect(next.clock?.categoryId).toBe(b.id);
+    Object.assign(next, saveCategory(next, { ...b, name: "Projects" }, at(5)));
+    expect(next.clock?.since).toBe(at(4));
+    next.clock = pauseClock(next.clock!, at(8));
+    Object.assign(next, moveTasks(next, [first.id], "", at(11)));
+    next.clock = resumeClock(next.clock!, at(14));
+    const intervals = finishFocus(next, at(15)).history![0]!.intervals;
+    expect(intervals.map((i) => [i.categoryId, (i.to - i.from) / minute])).toEqual([
+      [a.id, 4],
+      [b.id, 4],
+      [undefined, 1],
+    ]);
+  },
+);

@@ -15,6 +15,7 @@ import {
   type Stored,
 } from "./state";
 import { adjustClock } from "./clock-source";
+import { upgradeLegacyQueue } from "./category-upgrade";
 import { loadCache, rememberAccount, saveCache, unbindAccount } from "./cache";
 
 const revision = z.int().nonnegative();
@@ -31,6 +32,7 @@ export type Status =
   | "syncing"
   | "synced"
   | "offline"
+  | "migration"
   | "error"
   | "expired"
   | "conflict"
@@ -220,7 +222,7 @@ export class AccountSync {
     const cached = this.cache;
     const next = cached
       ? cached.format !== 3 && remote.revision === cached.revision && remote.record
-        ? { ...cached, base: remote.record }
+        ? upgradeLegacyQueue(cached, remote.record, remote.serverMs)
         : reconcile(cached, remote)
       : { owner: this.owner, revision: remote.revision, base: remote.record ?? { ...emptyData(), categories: [] }, queue: [] };
     if (next === null) {
@@ -302,6 +304,14 @@ export class AccountSync {
     try {
       if (!this.verified && !(await this.verify())) return;
       if (this.disposed || this.expired) return;
+      // A v2 device may already have created provisional IDs while offline.
+      // For a matching revision, adopt the server IDs before uploading. With
+      // a newer revision replay the original operation ID first as usual.
+      if (this.cache && this.cache.format !== 3 && this.cache.queue.length) {
+        const snapshot = await this.fetchRemote();
+        if (snapshot.revision === this.cache.revision && snapshot.record) this.applyRemote(snapshot);
+        if (this.remote) return;
+      }
       // Replay the exact ID before reconciling. A lost response can mean the
       // operation already committed, including a completed session and rewards.
       for (;;) {
@@ -318,6 +328,7 @@ export class AccountSync {
           const payload = commitPayload(current, parsed.data);
           const { data, error, status } = await this.client.rpc("olive_commit_v3", payload);
           if (error) {
+            if (error.code === "PGRST202") throw error;
             if (status >= 400 && status < 500 && ![401, 403, 408, 425, 429].includes(status)) {
               await this.rejectDraft();
               return;
@@ -346,8 +357,12 @@ export class AccountSync {
         this.retries = 0;
         this.status(this.cache?.queue.length ? "syncing" : "synced");
       }
-    } catch {
+    } catch (error) {
       this.verified = false;
+      if (error && typeof error === "object" && "code" in error && error.code === "PGRST202") {
+        this.status("migration");
+        return;
+      }
       this.status(navigator.onLine ? "error" : "offline");
       if (!this.disposed && navigator.onLine) {
         this.retryTimer = window.setTimeout(this.sync, Math.min(60_000, 1500 * 2 ** this.retries++));

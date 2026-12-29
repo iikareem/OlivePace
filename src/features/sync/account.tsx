@@ -12,9 +12,19 @@ import { nameOf, type Data, type Translate } from "../workspace/model";
 import { AccountSync, type View } from "./controller";
 import { cachedAccount, forgetAccount, loadCache } from "./cache";
 import { Dialog } from "@/components/ui/dialog";
+import { equivalent } from "../workspace/changes";
+import { categoryName } from "../planning/categories";
 
-function Summary({ data, t }: { data: Data; t: Translate }) {
+function Summary({ data, other, t }: { data: Data; other: Data; t: Translate }) {
   const task = data.tasks.find((task) => task.id === data.clock?.taskId);
+  const categories = new Map(other.categories?.map(c => [c.id, c]));
+  const tasks = new Map(other.tasks.map(row => [row.id, row]));
+  const changed = data.categories?.filter((c, i) =>
+    c.id !== other.categories?.[i]?.id || !equivalent(categories.get(c.id), c)
+  ) ?? [];
+  const moved = data.tasks.filter((row, i) =>
+    row.id !== other.tasks[i]?.id || !equivalent(tasks.get(row.id), row)
+  );
   return (
     <div className="subtle">
       <p>
@@ -27,6 +37,25 @@ function Summary({ data, t }: { data: Data; t: Translate }) {
           {t("Timer", "المؤقت")} · {data.clock.mode} ·{" "}
           {task ? nameOf(task, data.language ?? "en") : t("Unassigned", "بدون مهمة")}
         </p>
+      )}
+      {!!(changed.length || moved.length) && (
+        <details>
+          <summary>{t("Compare Plan changes", "قارن التغييرات في الخطة")}</summary>
+          <ol className="op-stack">
+            {changed.map(c => <li key={c.id}>
+              <bdi>{c.name}</bdi>
+              {c.status === "archived" && t(" (archived)", " (في الأرشيف)")}
+              {c.status === "removed" && t(" (removed)", " (اتمسح)")}
+              {c.description && <> · <bdi>{c.description}</bdi></>}
+            </li>)}
+            {moved.map(row => <li key={row.id}>
+              <bdi>{nameOf(row, data.language ?? "en")}</bdi> ·{" "}
+              <bdi>{categoryName(data, row) || t("Uncategorized", "من غير تصنيف")}</bdi>
+              {row.done && t(" (done)", " (خلصت)")}
+              {row.removed ? t(" (removed)", " (اتمسحت)") : row.archived && t(" (archived)", " (في الأرشيف)")}
+            </li>)}
+          </ol>
+        </details>
       )}
     </div>
   );
@@ -94,6 +123,10 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
     ),
     expired: t("Sign in again to reconnect.", "سجّل دخولك تاني عشان نرجع الاتصال."),
     error: t("Couldn’t sync.", "المزامنة ما تمّتش."),
+    migration: t(
+      "The server needs the category update before this version can sync. Pending edits stay on this device.",
+      "السيرفر محتاج تحديث التصنيفات قبل المزامنة. التعديلات المستنية هتفضل على الجهاز ده.",
+    ),
     invalid: t(
       "This change is invalid. Your previous version was kept.",
       "التعديل ده فيه مشكلة. احتفظنا بالنسخة اللي فاتت.",
@@ -113,7 +146,7 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
       {view.status === "expired" ? (
         <a href={desktopHost() ? "/index.html" : "/sign-in"}>{t("Sign in", "سجّل دخولك")}</a>
       ) : (
-        ["error", "storage", "offline", "rejected"].includes(view.status) && (
+        ["error", "storage", "offline", "rejected", "migration"].includes(view.status) && (
           <button className="text-action" onClick={retry}>
             <RefreshCw size={16} />
             {t("Retry", "جرّب تاني")}
@@ -291,7 +324,7 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
             return (
               <section className="op-panel mb-3" key={choice}>
                 <h2>{choice === "local" ? t("This device", "الجهاز ده") : t("Server", "السيرفر")}</h2>
-                <Summary data={data} t={t} />
+                <Summary data={data} other={choice === "local" ? remote : local} t={t} />
                 <div className="op-actions">
                   <button
                     className="text-action"

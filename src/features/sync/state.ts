@@ -130,6 +130,46 @@ function rebasePreferences(patch: Partial<Data>, before: Data, remote: Data) {
   return true;
 }
 
+// Plan removal is soft. A missing ID implies replacement, which needs an
+// explicit choice. Preserve one side's ordering and anchor the other side's
+// additions after the preceding shared ID. Never guess between edits to a row.
+function mergePlanRows<T extends { id: string }>(before: T[], local: T[], remote: T[]): T[] | null {
+  if (equivalent(before, remote)) return local;
+  if (equivalent(before, local)) return remote;
+  const original = new Map(before.map(row => [row.id, row]));
+  const order = (rows: T[]) => rows.map(row => row.id).filter(id => original.has(id));
+  const here = order(local), there = order(remote);
+  if (here.length !== before.length || there.length !== before.length) return null;
+  const previous = [...original.keys()];
+  const reordered = !equivalent(here, previous);
+  if (reordered && !equivalent(there, previous) && !equivalent(there, here)) return null;
+  const primary = reordered ? local : remote;
+  const secondary = reordered ? remote : local;
+  const merged = new Map(primary.map(row => [row.id, row]));
+  const additions = new Map<string, T[]>();
+  let anchor = "";
+  for (const row of secondary) {
+    const existing = merged.get(row.id);
+    if (!existing) {
+      const list = additions.get(anchor) ?? [];
+      list.push(row);
+      additions.set(anchor, list);
+      continue;
+    }
+    anchor = row.id;
+    const prior = original.get(row.id);
+    if (equivalent(row, prior) || equivalent(existing, row)) continue;
+    if (!equivalent(existing, prior)) return null;
+    merged.set(row.id, row);
+  }
+  const result = additions.get("") ?? [];
+  for (const [id, row] of merged) {
+    result.push(row);
+    for (const addition of additions.get(id) ?? []) result.push(addition);
+  }
+  return result;
+}
+
 // Concurrent edits to unrelated fields can safely commute. A timer, its
 // intervals and the finish effects always travel in the same transaction.
 export function reconcile(cache: Stored, remote: Remote): Stored | null {
@@ -194,6 +234,7 @@ export function reconcile(cache: Stored, remote: Remote): Stored | null {
     changed.add("history");
   }
   for (const field of changed) {
+    if (field === "tasks" || field === "categories") continue;
     if (!preferences.has(field) && !equivalent(cache.base[field], remote.record[field])) return null;
   }
   let previous = remote.record;
@@ -202,6 +243,16 @@ export function reconcile(cache: Stored, remote: Remote): Stored | null {
   for (const op of cache.queue) {
     const patch = { ...op.patch };
     if (!rebasePreferences(patch, original, previous)) return null;
+    if (patch.categories) {
+      const merged = mergePlanRows(original.categories ?? [], patch.categories, previous.categories ?? []);
+      if (!merged) return null;
+      patch.categories = merged;
+    }
+    if (patch.tasks) {
+      const merged = mergePlanRows(original.tasks, patch.tasks, previous.tasks);
+      if (!merged) return null;
+      patch.tasks = merged;
+    }
     original = { ...original, ...op.patch };
     if (!Object.keys(patch).length) continue;
     const next = { ...previous, ...patch };

@@ -68,20 +68,55 @@ export function migrateCategories(data: Data, now: number): Data {
     const next = items.map(fn);
     return next.some((item, i) => item !== items[i]) ? next : items;
   }
-  const tasks = mapChanged(data.tasks, (task) => {
+  const reactivated = new Set<string>();
+  let tasks = mapChanged(data.tasks, (task) => {
     const next = upgrade(task);
+    // A legacy client can still use an archived name. Keep that incoming
+    // task visible without silently reopening any previously archived work.
+    if (
+      !next.archived &&
+      !task.categoryId &&
+      next.categoryId &&
+      byName.get(nameKey(next.category))?.status === "archived"
+    ) {
+      reactivated.add(next.categoryId);
+    }
     return next.done && next.completed && next.completedCategoryId === undefined
       ? { ...next, completedCategoryId: next.categoryId ?? null }
       : next;
   });
+  if (reactivated.size) {
+    categories.forEach((c, i) => {
+      if (reactivated.has(c.id))
+        categories[i] = { ...c, status: "active", updatedAt: Math.max(now, c.updatedAt) };
+    });
+    tasks = mapChanged(tasks, (t) =>
+      t.archivedBy && reactivated.has(t.archivedBy) ? { ...t, archivedBy: undefined } : t,
+    );
+  }
   function upgradeSession<T extends Pick<Data["history"][number], "intervals">>(session: T) {
     const intervals = mapChanged(session.intervals, upgrade);
     return intervals === session.intervals ? session : { ...session, intervals };
   }
-  const clock = data.clock ? upgradeSession(upgrade(data.clock)) : null;
+  let clock = data.clock ? upgradeSession(upgrade(data.clock)) : null;
+  if (clock?.phase === "focus" && clock.taskId) {
+    const current = tasks.find((task) => task.id === clock!.taskId);
+    if (current && clock.categoryId !== current.categoryId) {
+      // A text-only client cannot tell us when it changed the task. Keep
+      // all elapsed time where it was recorded. Use the new ID going forward.
+      clock = switchTask(clock, current.id, now, current.category, current.categoryId);
+    }
+  }
   const history = mapChanged(data.history, upgradeSession);
   if (tasks === data.tasks && history === data.history && clock === data.clock) return data;
-  return { ...data, categories, tasks, clock, history };
+  return {
+    ...data,
+    categories:
+      !reactivated.size && data.categories?.length === categories.length ? data.categories : categories,
+    tasks,
+    clock,
+    history,
+  };
 }
 
 // Only an actual reassignment starts a new interval. Renaming, reordering or

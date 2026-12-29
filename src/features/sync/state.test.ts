@@ -202,3 +202,35 @@ it("does not silently attach an offline task move to another device's new runnin
   expect(reconcile(start, { owner: cache.owner, revision: 1, record: materialize(moved), serverMs: 2000 })).toBeNull();
   expect(materialize(moved).tasks[0]?.categoryId).toBe(b.id);
 });
+
+it("rebases independent category edits and task moves without replacing another device's order", () => {
+  const cache = fresh();
+  const a = createCategory("Reading", 10), b = createCategory("Work", 10), c = createCategory("Home", 10);
+  const first = { ...newTask("First", ""), ...assignCategory(a) };
+  const second = { ...newTask("Second", ""), ...assignCategory(b) };
+  cache.base = { ...cache.base, categories: [a, b, c], tasks: [first, second] };
+  const edit = enqueue(cache, { categories: [{ ...a, description: "Study", updatedAt: 20 }, b, c] });
+  const move = enqueue(edit, moveTasks(materialize(edit), [first.id], c.id, 30));
+  const remote = { owner: cache.owner, revision: 1, serverMs: 100, record: {
+    ...cache.base, categories: [c, { ...b, icon: "coffee" as const, updatedAt: 40 }, a],
+    tasks: [{ ...second, title: "Changed elsewhere" }, first],
+  } };
+  const merged = reconcile(move, remote)!;
+  expect(merged.queue.map(q=>q.id)).toEqual(move.queue.map(q=>q.id));
+  expect(materialize(merged).categories).toMatchObject([{id:c.id},{id:b.id,icon:"coffee"},{id:a.id, description:"Study"}]);
+  expect(materialize(merged).tasks).toMatchObject([{id:second.id,title:"Changed elsewhere"},{id:first.id,categoryId:c.id}]);
+  expect(reconcile(move, { ...remote, record: { ...remote.record, tasks: [second, { ...first, ...assignCategory(b) }] } })).toBeNull();
+  expect(reconcile(move, { ...remote, record: { ...remote.record, categories: [c,b,{...a,description:"Different"}] } })).toBeNull();
+  expect(reconcile(enqueue(cache, {categories: [b,c,a]}), remote)).toBeNull();
+});
+
+it("keeps both independently added categories and rejects duplicate names across devices", () => {
+  const cache = fresh();
+  cache.base.categories = [];
+  const a = createCategory("Personal work", 10), b = createCategory("Work", 11);
+  const added = enqueue(cache, { categories: [a] });
+  const remote = { owner: cache.owner, revision: 1, serverMs: 100, record: { ...cache.base, categories: [b] } };
+  expect(materialize(reconcile(added, remote)!).categories?.map(c => c.id).sort()).toEqual([a.id,b.id].sort());
+  const duplicate = createCategory(" personal   WORK ", 12);
+  expect(reconcile(added, { ...remote, record: { ...remote.record, categories: [duplicate] } })).toBeNull();
+});

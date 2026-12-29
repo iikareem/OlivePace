@@ -9,8 +9,8 @@ import { finishFocus, startFocus } from "../../src/features/focus/actions";
 import { minute, totalTime } from "../../src/features/focus/clock";
 import { quiet } from "../../src/features/focus/sounds";
 import { rewardsFor } from "../../src/features/garden/rewards";
-import { archiveCategory, assignCategory, createCategory, moveTasks, saveCategory } from "../../src/features/planning/categories";
-import type { Stored } from "../../src/features/sync/state";
+import { archiveCategory, assignCategory, createCategory, migrateCategories, moveTasks, saveCategory } from "../../src/features/planning/categories";
+import { enqueue, type Stored } from "../../src/features/sync/state";
 
 // Two real controllers and the migrated PostgreSQL database. Only session,
 // IndexedDB and network delivery are simulated. This is not a hosted login test.
@@ -50,6 +50,7 @@ function device(owner: string, cached?: Stored) {
   let connected = false;
   let view: View;
   let dropResponse = false;
+  let ready = true;
   const stream = {
     on(name: string, options: object, receive: typeof event) {
       expect(name).toBe("postgres_changes");
@@ -68,6 +69,7 @@ function device(owner: string, cached?: Stored) {
     channel: () => stream,
     removeChannel() { connected = false; },
     async rpc(name: string, args: Record<string, unknown>) {
+      if (!ready) return { error: { code: "PGRST202" }, status: 404 };
       const read = name === "olive_read_v3";
       if (!read && name !== "olive_commit_v3") throw new Error("Unexpected endpoint");
       const result = await db.query<{ value: { status?: string; revision: number } }>(
@@ -87,6 +89,7 @@ function device(owner: string, cached?: Stored) {
   const sync = new AccountSync(owner, (next) => { view = next; });
   return {
     sync,
+    setReady(value: boolean) { ready = value; },
     get data() { return view.data!; },
     get view() { return view; },
     receive(message: Message) { if (connected) event(message); },
@@ -107,6 +110,21 @@ async function peer(owner: string, cached?: Stored) {
 }
 
 const reached = (check: () => void) => vi.waitFor(check, { timeout: 3000, interval: 12 });
+
+it("keeps a pending draft while the category RPC is unavailable and retries after upgrade", async () => {
+  const owner = await account();
+  const client = await peer(owner);
+  client.setReady(false);
+  const category = createCategory("Pending", Date.now());
+  client.sync.update({ categories: [category] });
+  await reached(() => expect(client.view.status).toBe("migration"));
+  expect(client.view.pending).toBe(true);
+  expect(client.data.categories).toEqual([category]);
+  client.setReady(true);
+  await client.sync.retry();
+  expect(client.view.status).toBe("synced");
+  expect((await peer(owner)).data.categories).toEqual([category]);
+});
 
 it("catches subscription gaps and synchronizes settings, work and floating preferences both ways", async () => {
   const owner = await account();
@@ -276,4 +294,41 @@ it("syncs a category move during focus and reconnects an offline rename without 
   await reached(() => expect(web.view.status).toBe("conflict"));
   expect(web.data.categories?.[0]?.name).toBe("Science");
   expect(web.view.remote?.record?.categories?.[0]?.name).toBe("Math");
+});
+
+it("maps an offline v2 cache onto the server backfill before replaying edits", async () => {
+  const owner = await account();
+  const at = +new Date("2026-11-10T10:00");
+  const task = { ...newTask("Original", ""), category: "Work" };
+  const old: Data = {
+    ...emptyData(), tasks: [task], history: [{
+      id: crypto.randomUUID(), mode: "manual", day: "2026-11-10", finished: at,
+      intervals: [{ from: at-minute, to: at, taskId: task.id, category: "Work" }],
+    }],
+  };
+  const seed = migrateCategories(old, at);
+  const existing = seed.categories![0]!;
+  const empty = createCategory("Empty on web", at);
+  seed.categories = [{ ...existing, description: "Keep this", icon: "star" }, empty];
+  const web = await peer(owner);
+  web.sync.update(seed);
+  await reached(() => expect(web.view.status).toBe("synced"));
+  const local = migrateCategories(old, at + 100);
+  const provisional = local.categories![0]!;
+  expect(provisional.id).not.toBe(existing.id);
+  const queue = enqueue({ owner, format: 2, revision: 1, base: old, queue: [] }, {
+    categories: local.categories, tasks: local.tasks, history: local.history,
+  });
+  const renamed = saveCategory(local, { ...provisional, name: "Client work" }, at+200)!;
+  const desktop = await peer(owner, enqueue(queue, renamed));
+  await web.sync.sync();
+  for (const d of [desktop.data, web.data]) {
+    expect(d.categories).toHaveLength(2);
+    expect(d.categories).toContainEqual(empty);
+    expect(d.categories).toContainEqual(expect.objectContaining({
+      id: existing.id, name: "Client work", description: "Keep this", icon: "star", createdAt: at,
+    }));
+    expect(d.tasks[0]).toMatchObject({ category: "Client work", categoryId: existing.id });
+    expect(d.history[0]!.intervals[0]!.categoryId).toBe(existing.id);
+  }
 });

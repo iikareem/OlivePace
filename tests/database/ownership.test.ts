@@ -436,6 +436,12 @@ it("isolates category IDs, rejects duplicate names atomically and keeps v2 chang
   await expect(write(other, 0, data)).rejects.toThrow();
   await expect(db.query("select * from olivepace.task_categories")).rejects.toThrow();
   await expect(write(owner, 0, { ...data, categories: [category, createCategory(" STUDY   group ", at)] })).rejects.toThrow();
+  await expect(write(owner, 0, { ...data, categories: [category, {
+    ...createCategory("Other", at), name: "\u00a0STUDY\u202fGroup\u3000",
+  }] })).rejects.toThrow();
+  await expect(write(owner, 0, { ...data, categories: [category, {
+    ...createCategory("Other", at), name: "Uncategorized", status: "archived",
+  }] })).rejects.toThrow();
   expect((await read()).revision).toBe(0);
   await write(owner, 0, data, op);
   expect((await write(owner, 0, emptyData(), op)).rows[0]!.receipt.status).toBe("replay");
@@ -466,7 +472,7 @@ it("backfills existing task and historical labels independently and preserves pr
     await local.query("select set_config('request.jwt.claim.sub',$1,false)", [owner]);
     const task = { ...newTask("Read", ""), category: " Study  Group " };
     const d = emptyData();
-    d.tasks = [task, { ...newTask("Quiz", ""), category: "study group" }];
+    d.tasks = [task, { ...newTask("Quiz", ""), category: "study\u00a0group" }];
     d.history = [{ id: crypto.randomUUID(), mode: "manual", finished: 61000, day: "1970-01-01",
       intervals: [{ from: 1000, to: 61000, taskId: task.id, category: "Library" }] }];
     Object.assign(d, startFocus(d, task.id, 62000));
