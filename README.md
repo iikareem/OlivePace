@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="https://olivepace.vercel.app/today">Web app</a> ·
+  <a href="#desktop-downloads">Desktop downloads</a> ·
   <a href="#run-locally">Try without an account</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#architecture">Architecture</a> ·
@@ -25,6 +26,14 @@
 Start a timer for *Write the project introduction* on **Today**. Finish the session and OlivePace logs your focus time and checks off the linked habit, *Work on my portfolio*. The task stays open until you finish writing. Mark it complete to advance the goal, *Publish my portfolio*.
 
 The [hosted app](https://olivepace.vercel.app/today) requires sign-in. The [local preview](#run-locally) includes an interactive sample workspace and needs no credentials.
+
+## Desktop downloads
+
+The [v0.2.0 prerelease](https://github.com/zaitounish/OlivePace/releases/tag/v0.2.0) includes managed categories and expanded Insights. Choose an x64 package for your operating system.
+
+[Windows installer](https://github.com/zaitounish/OlivePace/releases/download/v0.2.0/OlivePace-0.2.0-win-x64.exe) · [Linux AppImage](https://github.com/zaitounish/OlivePace/releases/download/v0.2.0/OlivePace-0.2.0-linux-x64.AppImage) · [Debian package](https://github.com/zaitounish/OlivePace/releases/download/v0.2.0/OlivePace-0.2.0-linux-x64.deb) · [SHA-256 checksums](https://github.com/zaitounish/OlivePace/releases/download/v0.2.0/SHA256SUMS.txt)
+
+The packages are unsigned. All three passed archive and checksum checks. Linux installation and live desktop-to-web sync still need end-to-end testing.
 
 ## What you can do
 
@@ -76,11 +85,17 @@ The session chart counts each session once under its longest matching contributi
 
 Sign in to the same account on each device. Start a timer on the web, pause it on desktop, and resume from either one. Both clients use the same session ID, active intervals and focus history. They also share tasks, habits, goals, dashboard layouts, themes, language, sounds and the selected floating timer mode.
 
-Install desktop **0.1.1 or later** to share the floating display mode. Moving or closing a window, granting notification permission, setting OS shortcuts and launching at startup remain local to each device. Choose one alerting device in Settings.
+Moving or closing a window, granting notification permission, setting OS shortcuts and launching at startup remain local to each device. Choose one alerting device in Settings.
 
 When reconnecting, wait for **Synced** before switching devices. Independent settings and Plan edits can merge automatically. If changes conflict, compare the drafts and download either version before choosing one. Keep local data intact while changes are pending.
 
-**Upgrading to 0.2.0.** The local preview includes managed categories and advanced Insights. For account sync, back up the database and apply the [category migration](supabase/migrations/20261229203738_managed_categories.sql) before rolling out the matching web and desktop clients. Finish syncing pending edits on each device before upgrading. Older clients retain their existing API and text labels. They cannot display the new category library.
+### Updating to 0.2.0
+
+The [web app](https://olivepace.vercel.app/today) already includes this update. Open **Plan → Categories** to organize tasks, or **Insights** to switch between **Bars**, **Donut**, and **Table**.
+
+- **Browser or installed PWA** — If the old interface is still open, wait for **Synced**, close every OlivePace tab and installed web app window, then reopen the app online. A waiting update activates after the last window closes. Keep your site data so pending edits are preserved.
+- **Desktop** — Wait for **Synced**, save a JSON backup in Settings, and quit OlivePace from the tray before installing the [new package](#desktop-downloads). Version 0.1.1 added shared floating display preferences. The category library requires 0.2.0 or later.
+- **Self-hosted** — Back up the database, review the Supabase dry run, and apply the [category migration](supabase/migrations/20261229203738_managed_categories.sql) before updating the clients. The hosted service already has this migration.
 
 ## Architecture
 
