@@ -54,8 +54,51 @@ def production_checks(driver, port, server):
     driver.delete_network_conditions()
     errors = driver.execute_cdp_cmd("Page.getInstallabilityErrors", {})["installabilityErrors"]
     assert not errors, "Installability: " + ", ".join(e["errorId"] for e in errors)
-    # Use a second script URL on this disposable origin. An open client must
-    # retain its current controller until the last app page releases it.
+    # A new build can take over while the app stays open, but never while
+    # another tab has an unsubmitted form. Both pages use a disposable origin.
+    first = driver.current_window_handle
+    driver.switch_to.new_window("tab")
+    second = driver.current_window_handle
+    driver.get(origin + "/offline")
+    wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, "a[href='/sign-in']"))
+    driver.execute_script("""
+        const form=document.createElement("form"), input=document.createElement("input");
+        form.id="draft-test";form.append(input);document.body.append(form);
+        input.value="local edit";
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+    """)
+    driver.switch_to.window(first)
+    def simulate_release(suffix):
+        return driver.execute_async_script("""
+            const suffix=arguments[0],done=arguments[arguments.length-1];
+            navigator.serviceWorker.register('/sw.js?'+suffix,{scope:'/',updateViaCache:'none'})
+              .then(reg=>{
+                const w=reg.installing||reg.waiting;
+                if(!w)return done(false);
+                const test=()=>{
+                  if(w.state==='installed')done(true);
+                  if(w.state==='redundant')done(false);
+                };
+                w.addEventListener("statechange",test);test();
+              }).catch(()=>done(false))
+        """,suffix)
+    assert simulate_release("auto=1"), "Could not stage a worker"
+    driver.execute_script("sessionStorage.setItem('autoUpdateCheck','yes');window.oldPage=true")
+    time.sleep(4)
+    assert driver.execute_script("return window.oldPage && !navigator.serviceWorker.controller.scriptURL.includes('auto=1')"), "Draft interrupted"
+    driver.switch_to.window(second)
+    driver.execute_script("document.getElementById('draft-test').remove()")
+    driver.switch_to.window(first)
+    WebDriverWait(driver, 50).until(lambda d: d.execute_script("""
+        return !window.oldPage && sessionStorage.getItem("autoUpdateCheck")==='yes' &&
+          navigator.serviceWorker.controller?.scriptURL.endsWith('auto=1')
+    """), "Automatic activation did not refresh the open app")
+    driver.switch_to.window(second)
+    driver.close()
+    driver.switch_to.window(first)
+    print("PASS  Automatic update, two-tab draft protection and safe reload")
+    # Retain the last-close fallback for a client that's busy during activation.
+    driver.execute_script("const d=document.createElement('dialog');document.body.appendChild(d);d.showModal()")
     waiting = driver.execute_async_script("""
         const done=arguments[arguments.length-1];
         navigator.serviceWorker.register('/sw.js?upgrade=1',{scope:'/',updateViaCache:'none'})

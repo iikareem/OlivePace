@@ -11,6 +11,7 @@ import sharp from "sharp";
 
 const desktop = fileURLToPath(new URL(".", import.meta.url));
 const root = resolve(desktop, "..");
+const { version } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const electron = process.argv[2] === "electron";
 const dest = join(desktop, electron ? "electron/dist" : "dist");
 const ui = electron ? join(dest, "ui") : dest;
@@ -42,6 +43,7 @@ const frontend = {
   loader: { ".css": "empty" },
   define: {
     "process.env.NODE_ENV": '"production"',
+    "process.env.NEXT_PUBLIC_OLIVEPACE_VERSION": JSON.stringify(version),
     "process.env.NEXT_PUBLIC_SUPABASE_URL": JSON.stringify(url),
     "process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(publishable),
   },
@@ -121,6 +123,10 @@ if (electron) {
   await build({
     absWorkingDir: join(desktop, "electron"), tsconfig: "tsconfig.json",
     entryPoints: ["main.ts", "preload.ts"], platform: "node", target: "node24",
+    // An independently configured build must never silently switch projects.
+    define: { "process.env.OLIVEPACE_RELEASE_UPDATES": JSON.stringify(
+      process.env.OLIVEPACE_RELEASE_UPDATES === "1" && !!url && !!publishable ? "1" : "0"
+    ) },
     bundle: true, external: ["electron"], outdir: dest, outExtension: { ".js": ".cjs" },
   });
 }

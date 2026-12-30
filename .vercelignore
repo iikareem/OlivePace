@@ -43,6 +43,7 @@ artifacts/
 tests/
 **/*.test.ts
 scripts/*.py
+scripts/sign-release.mjs
 supabase/migrations/
 desktop/
 src-tauri/

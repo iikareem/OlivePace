@@ -380,6 +380,12 @@ export class AccountSync {
     return this.saving;
   }
 
+  canUpdate() {
+    return this.verified && !this.disposed && !this.expired && !this.storageFailed &&
+      !this.writing && !this.remote && !!this.cache && !this.cache.queue.length &&
+      !this.cache.rejected && !this.cache.base.clock;
+  }
+
   stop(signingOut = false) {
     this.disposed = true;
     this.unsubscribe?.();

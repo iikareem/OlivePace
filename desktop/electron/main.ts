@@ -3,9 +3,16 @@ import {
 } from "electron";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createPublicKey } from "node:crypto";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { initialDesktop, shortcuts, validDesktop, type DesktopOptions } from "../../src/lib/desktop";
 import { loopback } from "./authorization";
 import { readSession, writeSession } from "./storage";
+import { UpdateService } from "./update-service";
+import { installedTarget } from "./updates";
+import { spki } from "./update-key.json";
+import metadata from "./package.json";
 
 const appId = "app.olivepace.desktop";
 const toastId = "{E6364549-332C-4505-BED3-13EF622B81B6}";
@@ -29,6 +36,34 @@ let quitting = false;
 let exiting = false;
 let auth: Awaited<ReturnType<typeof loopback>> | undefined;
 let tooltip = "OlivePace";
+let updates: UpdateService;
+
+function startUpdates() {
+  const target = installedTarget({
+    official: process.env.OLIVEPACE_RELEASE_UPDATES === "1", packaged: app.isPackaged,
+    platform: process.platform, arch: process.arch, exe: process.execPath,
+    localAppData: process.env.LOCALAPPDATA, appDir: process.env.APPDIR, appImage: process.env.APPIMAGE,
+  });
+  updates = new UpdateService({
+    target, version: app.getVersion(), appImage: process.env.APPIMAGE,
+    folder: join(app.getPath("userData"), "updates"),
+    key: createPublicKey({ key: Buffer.from(spki, "base64"), format: "der", type: "spki" }),
+    previews: metadata.olivepaceChannel === "prerelease",
+    changed: (state) => {
+      if (dashboard && !dashboard.isDestroyed()) dashboard.webContents.send("update-change", state);
+    },
+    reveal: file => shell.showItemInFolder(file),
+    applyWindows: async file => {
+      const installer = spawn(file, ["/S", "/OLIVEPACEPID=" + process.pid], {
+        detached: true, stdio: "ignore", windowsHide: true, shell: false,
+      });
+      await once(installer, "spawn");
+      installer.unref();
+    },
+  });
+  void updates.check();
+  setInterval(() => { void updates.check(); }, 60 * 60_000).unref();
+}
 
 function restore() {
   if (!dashboard || dashboard.isDestroyed()) return;
@@ -67,13 +102,19 @@ function openWindow(floating: boolean, width: number, height: number) {
 function requestExit() {
   if (quitting) return;
   quitting = true;
-  const finish = () => {
-    if (exiting) return;
-    exiting = true;
-    app.quit();
+  let finishing = false;
+  const finish = (safe = false) => {
+    if (finishing) return;
+    finishing = true;
+    const done = () => {
+      exiting = true;
+      app.quit();
+    };
+    if (updates) void updates.quit(safe && !auth).finally(done);
+    else done();
   };
   if (!dashboard || dashboard.isDestroyed()) return finish();
-  ipcMain.once("confirm-quit", (event) => { if (trusted(event)) finish(); });
+  ipcMain.once("confirm-quit", (event, safe) => { if (trusted(event)) finish(safe === true); });
   dashboard.webContents.send("prepare-quit");
   setTimeout(finish, 3000);
 }
@@ -163,6 +204,13 @@ function handle<T extends unknown[]>(name: string, fn: (...args: T) => unknown) 
 }
 
 function commands() {
+  handle("update-state", () => updates.state);
+  handle("updates-online", () => {
+    if (updates.state.phase === "error") void updates.check();
+  });
+  handle("check-update", () => updates.check(true));
+  handle("auto-update", (enabled: boolean) => updates.enable(enabled));
+  handle("show-package", () => updates.showPackage());
   handle("configure", (options: DesktopOptions, save: boolean, locale: string) => {
     if (!validDesktop(options) || typeof save !== "boolean") throw new Error("Invalid settings");
     try {
@@ -267,6 +315,7 @@ else {
         } });
       } catch { return new Response(null, { status: 404 }); }
     });
+    startUpdates();
     commands();
     dashboard = openWindow(false, 1180, 800);
     dashboard.on("minimize", () => { if (tray) dashboard?.hide(); });

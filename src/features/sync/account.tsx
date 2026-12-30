@@ -14,6 +14,9 @@ import { cachedAccount, forgetAccount, loadCache } from "./cache";
 import { Dialog } from "@/components/ui/dialog";
 import { equivalent } from "../workspace/changes";
 import { categoryName } from "../planning/categories";
+import { canReplaceWorkspace } from "@/lib/update-safety";
+import { bindUpdateGuard } from "./web-updates";
+import { UpdateNotice } from "./update-ui";
 
 function Summary({ data, other, t }: { data: Data; other: Data; t: Translate }) {
   const task = data.tasks.find((task) => task.id === data.clock?.taskId);
@@ -70,7 +73,17 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
   const [clearFailure, setClearFailure] = useState(false);
   const sync = useRef<AccountSync | null>(null);
   const uid = useRef(owner);
-  useEffect(() => desktopHost()?.onQuit(async () => { await sync.current?.flush(); }), []);
+  useEffect(() => {
+    const idle = () => canReplaceWorkspace(view, busy || !!confirm) && !!sync.current?.canUpdate();
+    const desktop = desktopHost();
+    if (desktop) return desktop.onQuit(async () => {
+      await sync.current?.flush();
+      return idle();
+    });
+    return bindUpdateGuard(() => idle() || (
+      !owner && view.status === "expired" && !view.pending && !view.data && !busy
+    ));
+  }, [view, busy, confirm, owner]);
 
   useEffect(() => {
     let disposed = false;
@@ -143,6 +156,7 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
       <span role="status" className="subtle">
         {labels[view.status]}
       </span>
+      <UpdateNotice t={t} />
       {view.status === "expired" ? (
         <a href={desktopHost() ? "/index.html" : "/sign-in"}>{t("Sign in", "سجّل دخولك")}</a>
       ) : (

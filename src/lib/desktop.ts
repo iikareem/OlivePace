@@ -1,5 +1,6 @@
 import type { Display } from "@/features/focus/companion-window";
 import type { Locale } from "./preferences";
+import type { UpdateHost } from "./update-types";
 
 export const shortcuts = ["toggle", "focus", "floating"] as const;
 export type Shortcut = (typeof shortcuts)[number];
@@ -19,12 +20,13 @@ export function validDesktop(value: DesktopOptions) {
 // The packaged host owns OS privileges. No filesystem, command execution,
 // arbitrary IPC or unrestricted URL opener is available to the React app.
 export type DesktopHost = {
+  updates?: UpdateHost;
   configure: (options: DesktopOptions, save: boolean, locale: Locale) => Promise<boolean>;
   openTimer: (display: Display, resizeOnly?: boolean) => Promise<void>;
   closeTimer: () => void;
   status: (text: string) => void;
   onShortcut: (handle: (name: Shortcut) => void) => () => void;
-  onQuit: (flush: () => Promise<void>) => () => void;
+  onQuit: (flush: () => Promise<boolean>) => () => void;
   permission: () => Promise<boolean>;
   notify: (message: string) => Promise<void>;
   callback: (project: string) => Promise<string>;

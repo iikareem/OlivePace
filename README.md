@@ -29,11 +29,11 @@ The [hosted app](https://olivepace.vercel.app/today) requires sign-in. The [loca
 
 ## Desktop downloads
 
-The [v0.2.0 prerelease](https://github.com/zaitounish/OlivePace/releases/tag/v0.2.0) includes managed categories and expanded Insights. Choose an x64 package for your operating system.
+The [v0.2.1 prerelease](https://github.com/zaitounish/OlivePace/releases/tag/v0.2.1) adds automatic updates. Install this version once to enable future updates on your desktop. Choose an x64 package for your operating system.
 
-[Windows installer](https://github.com/zaitounish/OlivePace/releases/download/v0.2.0/OlivePace-0.2.0-win-x64.exe) · [Linux AppImage](https://github.com/zaitounish/OlivePace/releases/download/v0.2.0/OlivePace-0.2.0-linux-x64.AppImage) · [Debian package](https://github.com/zaitounish/OlivePace/releases/download/v0.2.0/OlivePace-0.2.0-linux-x64.deb) · [SHA-256 checksums](https://github.com/zaitounish/OlivePace/releases/download/v0.2.0/SHA256SUMS.txt)
+[Windows installer](https://github.com/zaitounish/OlivePace/releases/download/v0.2.1/OlivePace-0.2.1-win-x64.exe) · [Linux AppImage](https://github.com/zaitounish/OlivePace/releases/download/v0.2.1/OlivePace-0.2.1-linux-x64.AppImage) · [Debian package](https://github.com/zaitounish/OlivePace/releases/download/v0.2.1/OlivePace-0.2.1-linux-x64.deb) · [SHA-256 checksums](https://github.com/zaitounish/OlivePace/releases/download/v0.2.1/SHA256SUMS.txt)
 
-The packages are unsigned. All three passed archive and checksum checks. Linux installation and live desktop-to-web sync still need end-to-end testing.
+The packages are unsigned at the operating system level. The updater checks a signed release manifest and verifies the downloaded file before installation. Native upgrade behavior and live desktop-to-web sync still need end-to-end testing.
 
 ## What you can do
 
@@ -89,13 +89,16 @@ Moving or closing a window, granting notification permission, setting OS shortcu
 
 When reconnecting, wait for **Synced** before switching devices. Independent settings and Plan edits can merge automatically. If changes conflict, compare the drafts and download either version before choosing one. Keep local data intact while changes are pending.
 
-### Updating to 0.2.0
+### Automatic updates
 
-The [web app](https://olivepace.vercel.app/today) already includes this update. Open **Plan → Categories** to organize tasks, or **Insights** to switch between **Bars**, **Donut**, and **Table**.
+Open **Settings → App updates** to see the installed version or check manually. Updates leave your timer and account data in place.
 
-- **Browser or installed PWA** — If the old interface is still open, wait for **Synced**, close every OlivePace tab and installed web app window, then reopen the app online. A waiting update activates after the last window closes. Keep your site data so pending edits are preserved.
-- **Desktop** — Wait for **Synced**, save a JSON backup in Settings, and quit OlivePace from the tray before installing the [new package](#desktop-downloads). Version 0.1.1 added shared floating display preferences. The category library requires 0.2.0 or later.
-- **Self-hosted** — Back up the database, review the Supabase dry run, and apply the [category migration](supabase/migrations/20261229203738_managed_categories.sql) before updating the clients. The hosted service already has this migration.
+- **Web and installed PWA** — The app checks for a new deployment while open, on reconnect, and when you return. It waits for all open tabs to be idle and synced. Running timers, paused sessions, breaks, and unsaved forms delay the refresh. If you still have an older version open, wait for **Synced**, close every OlivePace tab and installed web app window, then reopen the app online.
+- **Windows and Linux AppImage** — Install [v0.2.1](#desktop-downloads) once. Official builds check GitHub at startup and hourly. They download verified updates and apply them when you quit after your timer ends and your work syncs. If you use the system tray, choose **Quit**. Open the app again to use the new version. Keep the original AppImage filename or use `OlivePace.AppImage`.
+- **Debian and Ubuntu** — The app downloads the verified package. Choose **Show package** in Settings, quit OlivePace, then open the file in the system installer to approve the upgrade.
+- **Preferences** — Automatic desktop updates are enabled by default. You can disable them on each device. Prerelease builds receive newer prereleases and stable versions. Stable builds only follow stable releases. Update checks contact GitHub without sending your OlivePace credentials or workspace records.
+
+**Self-hosting** — Independent desktop builds have official updates disabled. Back up your database, review the Supabase dry run, and apply the [category migration](supabase/migrations/20261229203738_managed_categories.sql) when upgrading from a release older than 0.2.0. The hosted service already includes it.
 
 ## Architecture
 

@@ -1,4 +1,6 @@
+/// <reference lib="webworker" />
 import { NetworkOnly, Serwist, type PrecacheEntry } from "serwist";
+import { clientsReady } from "./lib/update-safety";
 
 declare const PUBLIC_ASSETS: PrecacheEntry[];
 
@@ -17,6 +19,16 @@ const worker = new Serwist({
     },
   ],
   fallbacks: { entries: [{ url: "/offline", matcher: ({ request }) => request.mode === "navigate" }] },
+});
+
+const scope = globalThis as unknown as ServiceWorkerGlobalScope;
+let checking: Promise<void> | undefined;
+scope.addEventListener("message", event => {
+  if (event.data?.type !== "olivepace:activate" || !scope.registration.waiting) return;
+  checking ??= clientsReady(() => scope.clients.matchAll({ type: "window", includeUncontrolled: true }))
+    .then(async ready => { if (ready) await scope.skipWaiting(); })
+    .finally(() => { checking = undefined; });
+  event.waitUntil(checking);
 });
 
 worker.addEventListeners();

@@ -2,6 +2,7 @@
 ; uninstaller directly, so building never has to launch the generated program.
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
 !define APP_ROOT "${PROJECT_DIR}\..\..\artifacts\desktop\win-unpacked"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\OlivePace"
 
@@ -23,6 +24,26 @@ Function .onInit
     MessageBox MB_OK|MB_ICONSTOP "OlivePace requires 64-bit Windows."
     Abort
   ${EndIf}
+  ; Verified, per-user updates run on quit. Wait for the existing process
+  ; to release its files. A manual installation needs no parent process.
+  IfSilent 0 init_done
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/OLIVEPACEPID=" $1
+  IfErrors init_done
+  System::Call 'kernel32::OpenProcess(i 0x00100000, i 0, i r1) p.r2 ?e'
+  Pop $3
+  ${If} $2 == 0
+    ; ERROR_INVALID_PARAMETER is reported if the process already exited.
+    StrCmp $3 87 init_done init_failed
+  ${EndIf}
+  System::Call 'kernel32::WaitForSingleObject(p r2, i 30000) i.r3'
+  System::Call 'kernel32::CloseHandle(p r2)'
+  StrCmp $3 0 init_done
+  init_failed:
+    SetErrorLevel 2
+    Abort
+  init_done:
 FunctionEnd
 
 Section "OlivePace"

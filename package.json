@@ -1,6 +1,6 @@
 {
   "name": "olivepace",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "OlivePace — Grow at your own pace.",
   "engines": {
@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && node scripts/build-worker.mjs",
+    "release:sign": "node scripts/sign-release.mjs",
     "start": "next start",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "next typegen && tsc --noEmit",

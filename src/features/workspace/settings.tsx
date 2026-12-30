@@ -1,5 +1,6 @@
 import { desktopHost } from "@/lib/desktop";
 import { DesktopSettings } from "./desktop-settings";
+import { UpdateSettings } from "../sync/update-ui";
 import { SoundSettings } from "../focus/sound-settings";
 import { Appearance } from "./appearance";
 import { useFormVersion } from "./use-draft";
@@ -177,6 +178,7 @@ export function SettingsPage({ screen, children }: { screen: Screen; children: R
         <Appearance screen={screen} />
         <Preferences screen={screen} />
         {desktopHost() && <DesktopSettings screen={screen} />}
+        <UpdateSettings t={screen.t} />
       </div>
       <div className="op-stack">
         <SoundSettings screen={screen} />

@@ -1,4 +1,4 @@
-"""Check the built floating renderer in Chrome with synthetic host messages.
+"""Check dashboard startup and the floating renderer using synthetic host messages.
 No native privileges, accounts, or backend connections are used by this test.
 """
 from functools import partial
@@ -16,7 +16,19 @@ class Assets(SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path not in ("/floating.html", "/floating.js", "/boot.js", "/style.css"):
+        if self.path == "/startup":
+            page = b"""<!doctype html><html><body><div id="root"></div>
+            <script>
+              window.oliveDesktop={configure:async()=>false,read:async()=>null,write:async()=>{}};
+              window.addEventListener("error", e=>{window.bootError=e.message});
+            </script>
+            <script src="/dashboard.js"></script></body></html>"""
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(page)
+            return
+        if self.path not in ("/floating.html", "/floating.js", "/boot.js", "/style.css", "/dashboard.js"):
             return self.send_error(404)
         super().do_GET()
 
@@ -36,6 +48,12 @@ def verify(driver, _):
         with ThreadingHTTPServer(("127.0.0.1", 0), partial(Assets, directory=str(folder))) as server:
             Thread(target=server.serve_forever, daemon=True).start()
             try:
+                driver.get(f"http://127.0.0.1:{server.server_port}/startup")
+                wait.until(lambda d: d.execute_script("return window.bootError || !!document.querySelector('#root form')"),
+                           "Dashboard startup failed on " + source)
+                error = driver.execute_script("return window.bootError")
+                assert not error, f"{source} failed to start: {error[:85]}"
+                print("PASS  Built dashboard booted without Node globals", source)
                 driver.get(f"http://127.0.0.1:{server.server_port}/floating.html")
                 driver.execute_script("""
                   window.port = new BroadcastChannel('olivepace:companion:v1');

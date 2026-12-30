@@ -1,7 +1,8 @@
 {
   "name": "olivepace",
   "productName": "OlivePace",
-  "version": "0.2.0",
+  "version": "0.2.1",
+  "olivepaceChannel": "prerelease",
   "description": "OlivePace — Grow at your own pace.",
   "author": "OlivePace contributors",
   "private": true,

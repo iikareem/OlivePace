@@ -29,6 +29,7 @@ _netrc
 *.p8
 *.p12
 *.pfx
+*.dpapi
 *.jks
 *.keystore
 *.mobileprovision
