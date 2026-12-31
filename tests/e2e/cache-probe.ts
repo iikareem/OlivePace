@@ -8,7 +8,7 @@ import {
   rememberAccount,
   saveCache,
 } from "../../src/features/sync/cache";
-import { materialize, reconcile, stageChange, type Stored } from "../../src/features/sync/state";
+import { cacheFormat, materialize, reconcile, stageChange, type Stored } from "../../src/features/sync/state";
 import { emptyData, newTask } from "../../src/features/workspace/model";
 
 const key = "olivepace-test-queue";
@@ -28,10 +28,18 @@ export async function seed() {
     owner,
     base: { ...emptyData(), tasks: [task], categories: [] },
     revision: 4,
-    format: 3,
+    format: cacheFormat,
     queue: [],
   };
-  const queued = stageChange(root, { categories: [category], insightChart: "donut" });
+  const day = "2026-12-31";
+  const queued = stageChange(root, {
+    categories: [category], insightChart: "donut",
+    tasks: [{ ...task, pinnedOn: day }],
+    habits: [{ id: crypto.randomUUID(), title: "Offline reading", since: day, days: [1,2,3,4,5],
+      target: 10, period: "month", checks: [], rest: [], categoryIds: [category.id] }],
+    goals: [{ id: crypto.randomUUID(), title: "Finish", milestones: [], due: "", done: false,
+      categoryIds: [category.id] }],
+  });
   check(queued, "create category");
   const local = materialize(queued);
   const moved = stageChange(queued, moveTasks(local, [task.id], category.id, Date.now()));
@@ -57,6 +65,9 @@ export async function recover() {
   check(saved && saved.owner === owner && saved.queue.length === 2 && saved.queue[1]?.id === op, "lost queue");
   const d = materialize(saved);
   check(d.tasks[0]?.categoryId === id && d.insightChart === "donut", "lost category or preferences");
+  check(d.tasks[0]?.pinnedOn === "2026-12-31" && d.habits[0]?.target === 10 &&
+    d.habits[0]?.period === "month" && d.habits[0]?.categoryIds?.[0] === id &&
+    d.goals[0]?.categoryIds?.[0] === id, "lost offline planning data");
   const other = await loadCache(second);
   check(
     other && !materialize(other).tasks.length && !materialize(other).categories?.length,
@@ -72,6 +83,8 @@ export async function recover() {
   const restored = decodeBackup(encodeBackup(materialize(merged)));
   check(
     restored.categories?.[0] && restored.categories[0].id === id &&
+      restored.habits[0]?.period === "month" && restored.goals[0]?.categoryIds?.[0] === id &&
+      restored.tasks[0]?.pinnedOn === "2026-12-31" &&
       restored.tasks[0]?.category === assignCategory(restored.categories[0]).category,
     "backup",
   );

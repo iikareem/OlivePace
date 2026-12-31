@@ -40,9 +40,9 @@ The packages are unsigned at the operating system level. The updater checks a si
 | Area | Capabilities |
 | --- | --- |
 | **Focus** | Choose Pomodoro, Stopwatch, or Flowtime. Set a daily target, see the estimated finish time, and pause or switch tasks without losing recorded time. |
-| **Plan** | Switch between lists and collapsible categories. Organize subtasks, priorities, estimates, due dates, and recurrence. Schedule time blocks or capture an idea without leaving a session. |
-| **Build habits** | Pick active days, rest days, and weekly targets. Check in manually or through focus. Archive and restore habits while keeping their task links and history. |
-| **Reach goals** | Break a goal into milestones, connect related tasks, and track completion as work progresses. |
+| **Plan** | Pin existing tasks to Today without changing due dates. Search tasks and categories, use date and priority shortcuts, or schedule a time block with a preset duration or custom end time. |
+| **Build habits** | Set weekly, monthly or custom targets. Choose weekdays, take rest days, and check in manually or through focus on linked tasks or categories. |
+| **Reach goals** | Link tasks, categories or both. Add optional milestones, such as finishing a first draft, to track progress through checkpoints you mark complete. |
 | **Review your time** | Compare time, sessions, and task completions in bars, a donut, or a sortable table. Open the records behind a result and write weekly and monthly reflections. |
 | **Grow a garden** | Earn optional rewards, unlock cosmetic items, and watch a companion react to focus, breaks, and achievements. Every productivity feature works with rewards off. |
 
@@ -98,7 +98,7 @@ Open **Settings → App updates** to see the installed version or check manually
 - **Debian and Ubuntu** — The app downloads the verified package. Choose **Show package** in Settings, quit OlivePace, then open the file in the system installer to approve the upgrade.
 - **Preferences** — Automatic desktop updates are enabled by default. You can disable them on each device. Prerelease builds receive newer prereleases and stable versions. Stable builds only follow stable releases. Update checks contact GitHub without sending your OlivePace credentials or workspace records.
 
-**Self-hosting** — Independent desktop builds have official updates disabled. Back up your database, review the Supabase dry run, and apply the [category migration](supabase/migrations/20261229203738_managed_categories.sql) when upgrading from a release older than 0.2.0. The hosted service already includes it.
+**Self-hosting** — Independent desktop builds have official updates disabled. Back up your database, review the Supabase dry run, and apply the [category migration](supabase/migrations/20261229203738_managed_categories.sql) when upgrading from a release older than 0.2.0. This branch also requires the [planning migration](supabase/migrations/20261231083400_planning_editors.sql). Apply it before upgrading clients. Pending edits stay on the device until the new sync endpoints are available.
 
 ## Architecture
 
@@ -190,6 +190,7 @@ npm run test:e2e
 | `npm run test:e2e` | Run the local preview smoke test with Python Selenium and headless Chrome |
 | `npm run test:workspace` | Exercise linked tasks, timers, habits, goals, scheduling, reviews, two-tab conflicts, preferences and restore |
 | `npm run test:categories` | Check category management, timed moves, drill-down, Arabic layouts, stale restores, and offline IndexedDB recovery |
+| `npm run test:editors` | Check searchable pickers, pins, block scheduling, habit periods, category links, milestones and bilingual accessibility across desktop and phone layouts |
 | `npm run test:layout` | Check English, Arabic, RTL, light and dark modes, widths and keyboard navigation |
 | `python tests/e2e/identity.py` | Measure Classic, custom layouts, timer colors and the shared banner in both directions |
 | `python tests/e2e/personalization.py` | Exercise appearance, offline sound, tab ownership, native browser PiP and fallback. Pass a case name for a targeted check |

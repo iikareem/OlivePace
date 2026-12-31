@@ -185,9 +185,9 @@ def fingerprints(env):
         "Production build": digest(app, client),
         "npm audit": digest(packages, date.today().isoformat()),
     }
-    for file in ("preview", "workspace", "categories", "layout", "accessibility", "reflow", "pwa"):
+    for file in ("preview", "workspace", "categories", "editors", "layout", "accessibility", "reflow", "pwa"):
         stamps[file] = inputs(*BROWSER, f"tests/e2e/{file}.py",
-                              *(["tests/e2e/workspace.py"] if file in ("layout", "accessibility", "reflow", "categories") else []),
+                              *(["tests/e2e/workspace.py"] if file in ("layout", "accessibility", "reflow", "categories", "editors") else []),
                               *(["tests/e2e/cache-probe.ts"] if file == "categories" else []),
                               extra=digest(app, client if file == "pwa" else ""))
     return stamps
@@ -233,7 +233,7 @@ def run_local(checks, env):
             npm("run", "test:" + ("e2e" if name == "preview" else name), extra=extra)
 
     try:
-        for name in ("preview", "workspace", "categories", "layout", "accessibility", "reflow", "pwa"):
+        for name in ("preview", "workspace", "categories", "editors", "layout", "accessibility", "reflow", "pwa"):
             verify(name, lambda: journey(name), deps and selenium and (name != "pwa" or install))
     finally:
         server.stop()

@@ -157,7 +157,7 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(checks.results["Remote migration dry run"], "BLOCKED")
             self.assertEqual(
                 [call.args[0].split("/rest/v1/")[-1] for call in req.call_args_list[1:]],
-                ["profiles?select=user_id&limit=1", "rpc/olive_read", "rpc/olive_read_v2", "rpc/olive_read_v3"],
+                ["profiles?select=user_id&limit=1", "rpc/olive_read", "rpc/olive_read_v2", "rpc/olive_read_v3", "rpc/olive_read_v4"],
             )
             for call in req.call_args_list[1:]:
                 self.assertTrue(call.args[0].startswith(ENV[PUBLIC[0]] + "/rest/v1/"))

@@ -54,7 +54,7 @@ def verify_bundle():
         require(not session.probe("refusedWorkspace"), "unexpected observer initialization state")
         denied = session.d.execute_async_script("""
             const done=arguments[arguments.length-1];
-            Promise.all(['olive_commit','olive_commit_v2','olive_commit_v3'].map(name =>
+            Promise.all(['olive_commit','olive_commit_v2','olive_commit_v3','olive_commit_v4'].map(name =>
               fetch('https://olivepace.invalid/rest/v1/rpc/'+name, {method:'POST',body:'{}'})
                 .then(()=>false).catch(error=>error.message==='Test workspace protection')
             )).then(results=>done(results.every(Boolean)));

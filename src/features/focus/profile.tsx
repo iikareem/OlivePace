@@ -2,7 +2,9 @@ import { equivalent } from "../workspace/changes";
 import { changeTarget, minute } from "./clock";
 import { currentTime } from "../sync/clock-source";
 import { useLayoutEffect, useRef, useState } from "react";
+import { CircleDashed, Tag } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
+import { Picker } from "@/components/ui/picker";
 import { nameOf, type Profile, type Screen } from "../workspace/model";
 
 export function ProfileEditor({ screen, close }: { screen: Screen; close: () => void }) {
@@ -13,6 +15,8 @@ export function ProfileEditor({ screen, close }: { screen: Screen; close: () => 
 
   const [choice, choose] = useState(draft.id);
   const options = [defaults, ...data.profiles];
+  const activities = [...new Set([...options, ...data.history, draft].map(item => item.activity))];
+  const setActivity = (activity: string) => set({ ...draft, activity });
   const duration =
     data.clock?.phase === "focus" && data.clock.target ? Math.ceil(data.clock.target / minute) : undefined;
   const [scope, scopeChange] = useState(data.clock || data.oneOff ? "session" : "profile");
@@ -52,7 +56,7 @@ export function ProfileEditor({ screen, close }: { screen: Screen; close: () => 
             short: Number(fields.get("short")),
             long: Number(fields.get("long")),
             rounds: Number(fields.get("rounds")),
-            activity: String(fields.get("activity")).trim(),
+            activity: draft.activity.trim(),
             autoFocus: fields.has("autoFocus"),
             autoBreak: fields.has("autoBreak"),
             title: draft.title.trim(),
@@ -133,22 +137,13 @@ export function ProfileEditor({ screen, close }: { screen: Screen; close: () => 
           </label>
         )}
         <div key={choice + scope} className="op-stack">
-          <label>
-            {t("Activity category", "تصنيف النشاط")}
-            <input
-              name="activity"
-              list="activity-categories"
-              defaultValue={draft.activity}
-              maxLength={60}
-            />
-            <datalist id="activity-categories">
-              {[...new Set([...options, ...data.history].map((i) => i.activity))]
-                .filter(Boolean)
-                .map((name) => (
-                  <option key={name} value={name} />
-                ))}
-            </datalist>
-          </label>
+          <Picker t={t} name="activity" showLabel label={t("Activity category", "تصنيف النشاط")}
+            value={draft.activity}
+            choices={[
+              { id: "", label: t("No activity category", "من غير تصنيف نشاط"), icon: <CircleDashed size={17} /> },
+              ...activities.flatMap(label => label ? [{ id: label, label, icon: <Tag size={17} /> }] : []),
+            ]}
+            choose={setActivity} create={setActivity} />
           <div className="form-grid">
             <label>
               {t("Mode", "الطريقة")}

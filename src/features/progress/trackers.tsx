@@ -79,13 +79,15 @@ function HabitCard({ screen, habit, edit, change }: {
           return (
             <button key={date} type="button" title={title || dateLabel(date)}
               aria-pressed={done} aria-current={date === day ? "date" : undefined}
-              aria-label={d.toLocaleDateString(locale, { dateStyle: "full" }) + (title ? ", " + title : "")}
               disabled={date > day || (!canCheck && !done)}
               style={index === 0 ? { gridColumnStart: offset + 1 } : undefined}
               onClick={() => change({ ...habit, checks: manual ?
                 habit.checks.filter(i => i !== date) : [...habit.checks, date] })}>
               <small>{d.toLocaleDateString(locale, { weekday: "narrow" })}</small>
               {done ? <Check size={17} /> : canCheck ? d.toLocaleDateString(locale, { day: "numeric" }) : <Minus size={16} />}
+              <span className="sr-only">
+                {d.toLocaleDateString(locale, { dateStyle: "full" })}{title && ", " + title}
+              </span>
             </button>
           );
         })}

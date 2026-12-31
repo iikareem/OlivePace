@@ -30,15 +30,17 @@ export function ChoiceList({ t, label, choices, selected, choose, create, multip
   const list = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const term = normalized(query);
+  let addition: Choice | undefined;
   const shown = term ? choices.filter(item =>
     [item.label, item.detail, item.group].some(part => part && normalized(part).includes(term))) : [...choices];
   if (create && term && !shown.some(o => normalized(o.label) === term)) {
-    shown.push({ id: ":new", icon: <Plus size={18} />, label: t("Create", "أنشئ") + " “" + query.trim() + "”" });
+    addition = { id: listId + "-create", icon: <Plus size={18} />, label: t("Create", "أنشئ") + " “" + query.trim() + "”" };
+    shown.push(addition);
   }
   const active = Math.max(0, shown.findIndex(item => item.id === cursor));
   const activeId = shown[active] && listId + "-" + active;
   const pick = (item: Choice) => {
-    if (item.id === ":new") create?.(query.trim());
+    if (item === addition) create?.(query.trim());
     else choose(item.id);
     if (multiple) search.current?.focus({ preventScroll: true });
     else close?.();

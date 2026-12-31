@@ -122,7 +122,7 @@ class Workspace:
 
         choose(labels[0], "")
         self.xpath("//dialog//label[starts-with(normalize-space(.),'Profile name')]/input").send_keys("Studio")
-        self.css("dialog input[name=activity]").send_keys("Sketching")
+        self.choose_option("activity", "Sketching")
         choose(labels[1], "bar")
         choose(labels[2], "morning")
         choose(labels[3], "brown")
@@ -130,6 +130,8 @@ class Workspace:
         self.css("[data-scene=morning] [data-style=bar] progress")
         self.click("Profiles & appearance")
         self.click("Next session")
+        self.pick("activity", "")
+        self.choose_option("activity", "sketch")
         choose(labels[1], "minimal")
         self.click("Apply")
         self.click("Start focus")
