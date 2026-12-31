@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 from datetime import date, timedelta
 from browser import run
-from workspace import Workspace, By, Keys
+from workspace import Workspace, By, Keys, Select
 
 
 class Editors(Workspace):
@@ -167,6 +167,77 @@ class Editors(Workspace):
         assert self.css("progress[aria-label='Research goal']").get_property("value") == .5
         print("PASS  Switch to category alone, follow future tasks and count focus and completion")
 
+    def history_selection(self):
+        self.go("focus")
+        self.fixture("""
+          const saved=data.history.find(s=>s.id==='sample-session');
+          const task=data.tasks.find(t=>t.id===saved.intervals[0].taskId);
+          const dest=data.categories.find(c=>c.name==='Design');
+          Object.assign(task,{categoryId:dest.id,category:dest.name});
+          saved.habitIds=['practice'];
+        """)
+        self.press(self.xpath("//button[contains(@class,'item-link') and contains(.,'Outline the portfolio')]"))
+        self.press(self.css("dialog [data-picker=historyTask0] button"))
+        self.css(".picker-popup input").send_keys(Keys.ENTER)
+        self.css("dialog textarea[name=note]").send_keys("Keep previous credit")
+        self.click("Save")
+        assert self.state("data.history.some(s=>s.id==='sample-session' && s.intervals[0].category==='Portfolio' && s.habitIds.includes('practice'))"), "Reselecting a task changed its saved credit"
+        print("PASS  Reselecting a moved task preserves its recorded category and habit credit")
+
+    def other_tab(self, change):
+        original = self.d.current_window_handle
+        self.d.switch_to.new_window("tab")
+        try:
+            self.d.get(self.url)
+            self.css(".workspace")
+            change()
+        finally:
+            self.d.close()
+            self.d.switch_to.window(original)
+
+    def restored_links(self):
+        self.go("habits")
+        self.fixture("""
+          const task = data.tasks.find(t => t.habits?.includes("practice"));
+          task.archived=true; task.queued=false; data.selected=null;
+        """)
+        self.press(self.css(".tracker-grid [aria-label='Edit habit']"))
+        self.fill("title", "Portfolio practice revised")
+
+        def restore():
+            self.go("plan")
+            Select(self.css("select[name=taskStatus]")).select_by_value("archived")
+            self.click("Restore task")
+
+        self.other_tab(restore)
+        self.press(self.css("dialog .links-toggle"))
+        self.xpath("//dialog//*[@role='option' and contains(., 'Write the project introduction')]")
+        self.click("Save habit")
+        assert self.state('data.tasks.some(t => !t.archived && t.habits?.includes("practice"))'), "Restoring a task lost its habit link"
+        print("PASS  Unrelated habit edits preserve a task restored in a second tab")
+
+    def schedule_conflict(self):
+        self.go("habits")
+        self.fixture("data.habits[0].target=1;")
+        self.press(self.css(".tracker-grid [aria-label='Edit habit']"))
+        self.fill("target", 7)
+
+        def change_days():
+            self.go("habits")
+            self.press(self.css(".tracker-grid [aria-label='Edit habit']"))
+            for button in self.d.find_elements(By.CSS_SELECTOR, "dialog .weekday-pills button")[1:]:
+                self.press(button)
+            self.click("Save habit")
+            assert self.state("data.habits[0].days.length===1")
+
+        self.other_tab(change_days)
+        self.click("Save habit")
+        assert self.state("data.habits[0].target===1 && data.habits[0].days.length===1"), "Stale target overwrote a changed schedule"
+        self.css("dialog [role=alert]")
+        assert self.css("dialog input[name=target]").get_attribute("value") == "7"
+        self.press(self.css("dialog .icon-button"))
+        print("PASS  Concurrent schedule edits stay open for review")
+
     def accessibility(self, scope):
         if not self.d.execute_script("return !!window.axe"):
             self.d.execute_script(Path("node_modules/axe-core/axe.min.js").read_text(encoding="utf-8"))
@@ -261,7 +332,10 @@ class Editors(Workspace):
 
 def check(driver, port):
     editor = Editors(driver, port)
-    for case in sys.argv[1:] or ("focus", "pins", "task", "block", "trackers", "category_links", "visuals"):
+    for case in sys.argv[1:] or (
+        "focus", "pins", "task", "block", "trackers", "category_links", "history_selection",
+        "restored_links", "schedule_conflict", "visuals",
+    ):
         try:
             getattr(editor, case)()
         except Exception as exc:

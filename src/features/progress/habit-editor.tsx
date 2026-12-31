@@ -58,7 +58,7 @@ export function HabitForm({ screen, item, close }: { screen: Screen; item: Habit
           ...changeSchedule(existing ? item : { ...item, since: day }, rule, day),
           ...(title !== nameOf(item, locale) ? { title, ar: undefined } : {}),
           categoryIds: links.categoryIds,
-        });
+        }, ["days", "period", "target", "every", "previous", "since"]);
         if (!habit) return;
         update({
           habits: existing ? data.habits.map(h => h.id === item.id ? habit : h) : [...data.habits, habit],

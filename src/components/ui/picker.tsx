@@ -41,7 +41,7 @@ export function ChoiceList({ t, label, choices, selected, choose, create, multip
   const activeId = shown[active] && listId + "-" + active;
   const pick = (item: Choice) => {
     if (item === addition) create?.(query.trim());
-    else choose(item.id);
+    else if (multiple || !selected.includes(item.id)) choose(item.id);
     if (multiple) search.current?.focus({ preventScroll: true });
     else close?.();
   };

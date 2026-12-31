@@ -12,7 +12,8 @@ type Selection = { tasks: string[]; categories: string[] };
 export function useLinks(screen: Screen, item: Goal | Habit, kind: "habits" | "goals") {
   const [opened] = useState(screen.data.tasks);
   const [value, change] = useState<Selection>(() => ({
-    tasks: opened.filter(task => !task.archived && task[kind]?.includes(item.id)).map(task => task.id),
+    // Keep hidden links in the baseline if another tab restores a task mid-edit.
+    tasks: opened.filter(task => task[kind]?.includes(item.id)).map(task => task.id),
     categories: item.categoryIds ?? [],
   }));
   const stale = value.categories.some(id => !screen.data.categories?.some(c =>

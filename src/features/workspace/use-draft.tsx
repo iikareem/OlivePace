@@ -6,8 +6,8 @@ export function useDraft<T extends { id: string }>(original: T, rows: T[], t: Tr
   const latest = rows.find((row) => row.id === original.id);
   const [existing] = useState(!!latest);
   const [stale, setStale] = useState(false);
-  function merge(draft: T) {
-    const saved = existing ? mergeDraft(original, draft, latest) : latest ? null : draft;
+  function merge(draft: T, together?: readonly (keyof T)[]) {
+    const saved = existing ? mergeDraft(original, draft, latest, together) : latest ? null : draft;
     if (!saved) setStale(true);
     return saved;
   }
