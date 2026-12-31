@@ -1,0 +1,113 @@
+# OlivePace for Mac
+
+A Mac app for OlivePace, built with Tauri 2. It uses the same account, data, timer and sync rules as the web app, with its own Mac screens. It speaks English and Egyptian Arabic.
+
+![Today with a running timer, the day's tasks and habits.](screenshots/today.webp)
+
+| Focus | Habits in dark mode |
+| :---: | :---: |
+| ![A running session in front of the olive grove.](screenshots/focus.webp) | ![A week of habits with their targets.](screenshots/habits-dark.webp) |
+
+![Three states of the Calm menu bar panel above the three sizes of the floating timer.](screenshots/menu-bar.webp)
+
+The pictures show sample data.
+
+## What the Mac adds
+
+- **Menu bar.** The timer stays in the menu bar. Click it for a panel to start, pause and finish a session, check off tasks and habits, or add a task. Settings has five panel styles.
+- **Quick adding.** Write "Send the draft tomorrow 3pm 45m #Design !high" and the app fills in the date, length, category and priority. It understands Arabic too. Paste a list to add many tasks at once.
+- **Floating timer.** Three sizes that stay above other windows.
+- **Focus backgrounds.** Ten pictures and a plain one. The app can also change them with the time of day.
+- **Mac menus and keys.** Right-click menus, light and dark mode, launch at login, and shortcuts that work from any app. Set these in Settings.
+
+| Key | Action |
+| --- | --- |
+| ⌘N, ⇧⌘N | New task, new idea |
+| ⌘1 to ⌘7 | Go to a page |
+| ⌘F | Search tasks |
+| ⌘Return, ⇧⌘Return | Start or pause, finish the session |
+| ⌘, | Settings |
+
+Closing the window leaves the timer running in the menu bar. Choose **Quit OlivePace** or press ⌘Q to stop the app.
+
+## Build it
+
+There is no download yet. You need a Mac with macOS 14 or later, the Xcode Command Line Tools, [Rust](https://rustup.rs) and Node.js 24.
+
+From the root of the repository:
+
+```sh
+npm ci
+npm ci --prefix desktop
+cd desktop/mac
+npm run tauri
+```
+
+The app and the installer are written to `desktop/mac/dist/target/release/bundle/`, in `macos/` and `dmg/`.
+
+The build is not notarized by Apple. On another Mac, macOS blocks it the first time. Open **System Settings → Privacy & Security** and choose **Open Anyway**.
+
+### Connect it to a server
+
+The app needs an account, so it needs a Supabase project with the [migrations](../../supabase/migrations) applied, including `20261231083400_planning_editors.sql`. Put its two public values in `.env.local` at the root before building:
+
+```sh
+NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_…
+```
+
+Without them, the app asks for the project on first start. Never use a service-role or secret key here. For Google sign-in, allow `http://127.0.0.1:*/auth/callback/*` as a redirect in Supabase.
+
+### Try it without an account
+
+This builds a separate app named OlivePace Check with sample data. It never touches your real data.
+
+```sh
+OLIVEPACE_SAMPLE=1 npm run tauri -- --features sample --bundles app \
+  --config '{"productName":"OlivePace Check","identifier":"app.olivepace.mac.check"}'
+```
+
+## Where your data is
+
+| What | Where |
+| --- | --- |
+| Sign-in | Keychain, under `app.olivepace.mac` |
+| Offline copy and changes waiting to sync | `~/Library/WebKit/app.olivepace.mac` |
+| Window position and Mac settings | `~/Library/Application Support/app.olivepace.mac` |
+
+Signing out clears the account's offline copy. Wait for **Synced** first, or export a backup.
+
+## Work on it
+
+Everything lives in `desktop/mac`. The web app and the other desktop app do not depend on it.
+
+| Folder | What it holds |
+| --- | --- |
+| `pages`, `sheets`, `panels`, `parts` | The screens and their pieces |
+| `smart` | Quick adding, dropdowns and suggestions |
+| `scenes` | The Focus backgrounds |
+| `shared` | Mac copies of files from `src` that mix rules with web screens |
+| `src-tauri` | The Rust side: windows, menu bar, menus, Keychain and sleep |
+| `design` | Sample data and the tool that renders every screen |
+
+The data rules, sync and storage are imported straight from `src`. When a file in `src` holds both rules and a web screen, `shared` has a copy with the rules only. `shared/originals.json` names the source of each copy. **When one of those files changes in `src`, bring the change into its copy.** The build stops if a copy and its original end up in the same app.
+
+### Check it
+
+Run these in `desktop/mac`. The screen tests need Google Chrome in `/Applications`, and skip themselves without it.
+
+```sh
+npm run check
+npm test
+npx eslint . --max-warnings 0
+(cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
+```
+
+`npm run design today focus-dark` renders screens to `dist/design`. Set `MAC_DESIGN` to a folder of reference images with the same names to compare against them.
+
+## Not there yet
+
+- The app does not update itself.
+- Daily pins, monthly and custom habits, and category links on habits and goals are made on the web. The Mac app shows, counts and keeps them.
+- Sign-in and sync with a live server, notifications and waking from real sleep still need testing on a real account.
+- It was only built and tried on Apple silicon, not on an Intel Mac.
