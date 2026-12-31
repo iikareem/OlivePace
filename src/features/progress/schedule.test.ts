@@ -23,6 +23,14 @@ it("adjusts a five-Monday target only in short months and grants one period bonu
   expect(targetLimit("month", [1, 2, 3])).toBe(15);
 });
 
+it("keeps calendar boundaries for the first week and month without allowing early checks", () => {
+  const midweek = { ...practice, since: "2026-02-18", period: "week" as const, days: daily, target: 2 };
+  expect(habitPeriod(midweek, midweek.since, "ar-EG").first).toBe("2026-02-14");
+  expect(habitPeriod(midweek, midweek.since, "en").first).toBe("2026-02-15");
+  expect(habitPeriod({ ...midweek, period: "month" }, midweek.since, "en").first).toBe("2026-02-01");
+  expect(scheduled(midweek, "2026-02-17")).toBe(false);
+});
+
 it("anchors custom periods in local calendar dates, including across an offset or year change", () => {
   const habit: Habit = { ...practice, period: "custom", every: 10, days: daily,
     since: "2026-03-06", checks: ["2026-03-06","2026-03-10","2026-03-11","2026-03-14","2026-03-15","2026-03-16"] };

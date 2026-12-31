@@ -12,6 +12,7 @@ export type Pending = {
   replace?: boolean;
   onlineStart?: boolean;
 };
+export const cacheFormat = 4;
 export type Stored = {
   owner: string;
   revision: number;
@@ -20,7 +21,7 @@ export type Stored = {
   alerts?: boolean;
   device?: string;
   rejected?: boolean;
-  format?: 2 | 3;
+  format?: 2 | 3 | typeof cacheFormat;
 };
 
 export function materialize(cache: Stored): Data {

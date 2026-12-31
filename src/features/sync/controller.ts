@@ -5,6 +5,7 @@ import { emptyData, type Data } from "../workspace/model";
 import { dataSchema } from "../data/schema";
 import {
   acknowledge,
+  cacheFormat,
   commitPayload,
   stageChange,
   materialize,
@@ -199,8 +200,8 @@ export class AccountSync {
 
   private async fetchRemote() {
     const requested = Date.now();
-    const { data, error } = await this.client.rpc("olive_read_v3", {
-      p_since: this.cache?.format === 3 ? this.cache.revision : null,
+    const { data, error } = await this.client.rpc("olive_read_v4", {
+      p_since: this.cache?.format === cacheFormat ? this.cache.revision : null,
       p_owner: this.owner,
       p_device: this.device,
       p_alerts: this.cache?.alerts ?? null,
@@ -217,18 +218,18 @@ export class AccountSync {
 
   private applyRemote(remote: Remote) {
     if (this.disposed || this.expired) return;
-    // An old client can have the same revision without category IDs.
+    // A matching v2/v3 revision can still lack IDs or planning fields.
     // Refresh its base once, keeping every pending local operation.
     const cached = this.cache;
     const next = cached
-      ? cached.format !== 3 && remote.revision === cached.revision && remote.record
+      ? cached.format !== cacheFormat && remote.revision === cached.revision && remote.record
         ? upgradeLegacyQueue(cached, remote.record, remote.serverMs)
         : reconcile(cached, remote)
       : { owner: this.owner, revision: remote.revision, base: remote.record ?? { ...emptyData(), categories: [] }, queue: [] };
     if (next === null) {
       this.remote = remote;
       this.status("conflict");
-    } else if (next !== cached || cached?.format !== 3) void this.store({ ...next, format: 3 });
+    } else if (next !== cached || cached?.format !== cacheFormat) void this.store({ ...next, format: cacheFormat });
   }
 
   update = (patch: Partial<Data>, replace = false) => {
@@ -304,12 +305,12 @@ export class AccountSync {
     try {
       if (!this.verified && !(await this.verify())) return;
       if (this.disposed || this.expired) return;
-      // A v2 device may already have created provisional IDs while offline.
-      // For a matching revision, adopt the server IDs before uploading. With
-      // a newer revision replay the original operation ID first as usual.
-      if (this.cache && this.cache.format !== 3 && this.cache.queue.length) {
-        const snapshot = await this.fetchRemote();
-        if (snapshot.revision === this.cache.revision && snapshot.record) this.applyRemote(snapshot);
+      // Hydrate the fields missing from an older cache at a known revision.
+      // A lost receipt can mean we reach that revision only after a replay.
+      const upgrade = this.cache && this.cache.format !== cacheFormat && this.cache.queue.length
+        ? await this.fetchRemote() : undefined;
+      if (upgrade?.record && upgrade.revision === this.cache?.revision) {
+        this.applyRemote(upgrade);
         if (this.remote) return;
       }
       // Replay the exact ID before reconciling. A lost response can mean the
@@ -326,7 +327,7 @@ export class AccountSync {
             return;
           }
           const payload = commitPayload(current, parsed.data);
-          const { data, error, status } = await this.client.rpc("olive_commit_v3", payload);
+          const { data, error, status } = await this.client.rpc("olive_commit_v4", payload);
           if (error) {
             if (error.code === "PGRST202") throw error;
             if (status >= 400 && status < 500 && ![401, 403, 408, 425, 429].includes(status)) {
@@ -346,6 +347,10 @@ export class AccountSync {
             continue;
           }
           await this.store(acknowledge(this.cache, op.id, receipt.revision));
+          if (receipt.status === "replay" && upgrade?.record && upgrade.revision === receipt.revision) {
+            this.applyRemote(upgrade);
+            if (this.remote) return;
+          }
           this.tab?.postMessage("refresh");
         }
         if (this.disposed || this.expired) return;

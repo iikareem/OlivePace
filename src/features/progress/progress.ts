@@ -66,7 +66,9 @@ export function habitPeriod(habit: Habit, day: string, locale: Locale) {
   const target = Math.min(rule.target, slots(weekday(first), length, rule.days));
   return {
     period, target, requested: rule.target, every: rule.every,
-    first: start > first && day >= start ? start : first,
+    // Only a later schedule change splits a calendar bucket. The original
+    // calendar boundary is also the key of previously earned weekly bonuses.
+    first: start > habit.since && start > first ? start : first,
     until: end && end < until ? end : until,
   };
 }

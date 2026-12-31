@@ -1,8 +1,13 @@
 import { migrateCategories, nameKey } from "../planning/categories";
 import { dataSchema } from "../data/schema";
-import type { Category, Data, Entry } from "../workspace/model";
+import { equivalent } from "../workspace/changes";
+import type { Category, Data, Entry, Habit } from "../workspace/model";
 import type { Allocation } from "../focus/clock";
-import type { Pending, Stored } from "./state";
+import { cacheFormat, type Pending, type Stored } from "./state";
+
+function schedule({ days, target, period, previous, every }: Habit) {
+  return { days, target, period, previous, every };
+}
 
 // A v2 cache may have opened offline after the database independently assigned
 // IDs to the same labels. Only translate when the server revision still matches.
@@ -53,6 +58,7 @@ export function upgradeLegacyQueue(cache: Stored, base: Data, now: number): Stor
     }
     if (patch.tasks) {
       const before = new Map(current.tasks.map((t) => [t.id, t]));
+      const originals = new Map(local.tasks.map(t => [t.id, t]));
       const catalog = new Map((patch.categories ?? current.categories)?.map((c) => [c.id, c.name]));
       patch.tasks = patch.tasks.map((task) => {
         const prior = before.get(task.id);
@@ -66,6 +72,7 @@ export function upgradeLegacyQueue(cache: Stored, base: Data, now: number): Stor
             : task.completedCategoryId && mapped(task.completedCategoryId);
         return {
           ...task,
+          pinnedOn: prior && task.pinnedOn === originals.get(task.id)?.pinnedOn ? prior.pinnedOn : task.pinnedOn,
           categoryId,
           completedCategoryId,
           category: categoryId ? (catalog.get(categoryId) ?? task.category) : task.category,
@@ -78,11 +85,37 @@ export function upgradeLegacyQueue(cache: Stored, base: Data, now: number): Stor
         };
       });
     }
-    function remapLinks<T extends { categoryIds?: string[] }>(item: T): T {
+    // v3 only saw a weekly projection. A checkbox, title edit or milestone
+    // must leave hidden category links and the full schedule intact.
+    function remapLinks<T extends { categoryIds?: string[] }>(item: T, original?: T, prior?: T): T {
+      if (prior && equivalent(original?.categoryIds, item.categoryIds)) {
+        return { ...item, categoryIds: prior.categoryIds };
+      }
       return item.categoryIds ? { ...item, categoryIds: [...new Set(item.categoryIds.map(mapped))] } : item;
     }
-    if (patch.habits) patch.habits = patch.habits.map(remapLinks);
-    if (patch.goals) patch.goals = patch.goals.map(remapLinks);
+    if (patch.habits) {
+      const before = new Map(current.habits.map(h => [h.id, h]));
+      const originals = new Map(local.habits.map(h => [h.id, h]));
+      const habits: Habit[] = [];
+      for (const h of patch.habits) {
+        const original = originals.get(h.id);
+        const prior = before.get(h.id);
+        let changed = remapLinks(h, original, prior);
+        if (original && prior && !equivalent(schedule(original), schedule(prior))) {
+          // Editing a projected weekly target cannot safely replace a monthly
+          // or custom rule. Keep both drafts for conflict resolution.
+          if (!equivalent(schedule(original), schedule(h))) return null;
+          changed = { ...changed, ...schedule(prior) };
+        }
+        habits.push(changed);
+      }
+      patch.habits = habits;
+    }
+    if (patch.goals) {
+      const before = new Map(current.goals.map(g => [g.id, g]));
+      const originals = new Map(local.goals.map(g => [g.id, g]));
+      patch.goals = patch.goals.map(g => remapLinks(g, originals.get(g.id), before.get(g.id)));
+    }
     if (patch.history || patch.clock) {
       const previous = new Map(
         [...current.history, ...(current.clock ? [current.clock] : [])].map((e) => [e.id, e]),
@@ -120,5 +153,5 @@ export function upgradeLegacyQueue(cache: Stored, base: Data, now: number): Stor
     queue.push({ ...op, patch });
     local = { ...local, ...op.patch };
   }
-  return { ...cache, format: 3, base, queue };
+  return { ...cache, format: cacheFormat, base, queue };
 }

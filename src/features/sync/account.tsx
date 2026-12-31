@@ -137,8 +137,8 @@ export function Account({ owner, preferences }: { owner?: string; preferences: P
     expired: t("Sign in again to reconnect.", "سجّل دخولك تاني عشان نرجع الاتصال."),
     error: t("Couldn’t sync.", "المزامنة ما تمّتش."),
     migration: t(
-      "The server needs the category update before this version can sync. Pending edits stay on this device.",
-      "السيرفر محتاج تحديث التصنيفات قبل المزامنة. التعديلات المستنية هتفضل على الجهاز ده.",
+      "The server needs the planning update before this version can sync. Pending edits stay on this device.",
+      "السيرفر محتاج تحديث التخطيط قبل المزامنة. التعديلات المستنية هتفضل على الجهاز ده.",
     ),
     invalid: t(
       "This change is invalid. Your previous version was kept.",

@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
-import { migrations, prepareDatabase } from "./fixture";
+import { migrationNames, migrations, prepareDatabase } from "./fixture";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { purchase, rewardsFor } from "../../src/features/garden/rewards";
 import { quiet } from "../../src/features/focus/sounds";
@@ -466,7 +466,9 @@ it("isolates category IDs, rejects duplicate names atomically and keeps v2 chang
 it("backfills existing task and historical labels independently and preserves prior credits and revisions", async () => {
   const local = new PGlite();
   try {
-    await prepareDatabase(local, migrations.slice(0, -1));
+    const index = migrationNames.indexOf("20261229203738_managed_categories.sql");
+    expect(index).toBeGreaterThan(0);
+    await prepareDatabase(local, migrations.slice(0, index));
     const owner = crypto.randomUUID();
     await local.query("insert into auth.users values ($1,now())", [owner]);
     await local.query("select set_config('request.jwt.claim.sub',$1,false)", [owner]);
@@ -479,7 +481,7 @@ it("backfills existing task and historical labels independently and preserves pr
     await local.query("select public.olive_commit_v2($1,0,$2,$3::jsonb)", [owner, crypto.randomUUID(), JSON.stringify(d)]);
     const original = async () => (await local.query("select id,payload,revision from olivepace.sessions order by id")).rows;
     const snapshot = await original();
-    await local.exec(migrations.at(-1)!);
+    await local.exec(migrations[index]!);
     expect(await original()).toEqual(snapshot);
     await local.exec("set role authenticated");
     const result = (await local.query<{ value: { revision: number; record: typeof d } }>(

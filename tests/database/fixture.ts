@@ -1,10 +1,10 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { readFileSync, readdirSync } from "node:fs";
 
-export const migrations = readdirSync("supabase/migrations")
+export const migrationNames = readdirSync("supabase/migrations")
   .filter((file) => file.endsWith(".sql"))
-  .sort()
-  .map((file) => readFileSync("supabase/migrations/" + file, "utf8"));
+  .sort();
+export const migrations = migrationNames.map((file) => readFileSync("supabase/migrations/" + file, "utf8"));
 
 // This disposable database fixture supplies an Auth schema, never a login endpoint.
 export async function prepareDatabase(db: PGlite, scripts = migrations) {

@@ -72,11 +72,11 @@ function device(owner: string, cached?: Stored) {
     removeChannel() { connected = false; },
     async rpc(name: string, args: Record<string, unknown>) {
       if (!ready) return { error: { code: "PGRST202" }, status: 404 };
-      const read = name === "olive_read_v3";
-      if (!read && name !== "olive_commit_v3") throw new Error("Unexpected endpoint");
+      const read = name === "olive_read_v4";
+      if (!read && name !== "olive_commit_v4") throw new Error("Unexpected endpoint");
       const result = await db.query<{ value: { status?: string; revision: number } }>(
-        read ? "select public.olive_read_v3($1,$2,$3,$4) as value"
-          : "select public.olive_commit_v3($1,$2,$3,$4,$5::text[]) as value",
+        read ? "select public.olive_read_v4($1,$2,$3,$4) as value"
+          : "select public.olive_commit_v4($1,$2,$3,$4,$5::text[]) as value",
         read ? [args.p_since, args.p_owner, args.p_device, args.p_alerts]
           : [args.p_owner, args.p_revision, args.p_operation, JSON.stringify(args.p_record), args.p_fields],
       );
@@ -113,7 +113,7 @@ async function peer(owner: string, cached?: Stored) {
 
 const reached = (check: () => void) => vi.waitFor(check, { timeout: 3000, interval: 12 });
 
-it("keeps a pending draft while the category RPC is unavailable and retries after upgrade", async () => {
+it("keeps a pending draft while the planning RPC is unavailable and retries after upgrade", async () => {
   const owner = await account();
   const client = await peer(owner);
   client.setReady(false);
@@ -126,6 +126,53 @@ it("keeps a pending draft while the category RPC is unavailable and retries afte
   await client.sync.retry();
   expect(client.view.status).toBe("synced");
   expect((await peer(owner)).data.categories).toEqual([category]);
+});
+
+it("hydrates hidden planning fields before sending older cached edits, including a lost v3 receipt", async () => {
+  const owner = await account();
+  const web = await peer(owner);
+  const category = createCategory("Learning", 123);
+  const task = { ...newTask("Words", ""), ...assignCategory(category), pinnedOn: "2026-11-12" };
+  const habit = { id: crypto.randomUUID(), title: "Study", since: "2026-11-01", days: [1,2,3,4,5],
+    target: 15, period: "month" as const, checks: [], rest: [], categoryIds: [category.id] };
+  const goal = { id: crypto.randomUUID(), title: "Fluency", done: false, due: "", categoryIds: [category.id], milestones: [] };
+  web.sync.update({ categories: [category], tasks: [task], habits: [habit], goals: [goal] });
+  await reached(() => expect(web.view.status).toBe("synced"));
+  const oldRead = async () => (await db.query<{ doc: Data }>(
+    "select public.olive_read_v3(null,$1)->'record' as doc", [owner])).rows[0]!.doc;
+  const base = await oldRead();
+  expect(base.habits[0]!.target).toBe(5);
+  const edits = {
+    tasks: [{ ...base.tasks[0]!, title: "Sentences" }],
+    habits: [{ ...base.habits[0]!, checks: ["2026-11-02"] }],
+    goals: [{ ...base.goals[0]!, due: "2027-03-01" }],
+  };
+  const queued = enqueue({ owner, base, queue: [], revision: 1, format: 3 }, edits);
+  const older = await peer(owner, queued);
+  expect(older.data.tasks[0]).toMatchObject({ title: "Sentences", pinnedOn: task.pinnedOn });
+  expect(older.data.habits[0]).toEqual({ ...habit, checks: ["2026-11-02"] });
+  expect(older.data.goals[0]?.categoryIds).toEqual([category.id]);
+
+  const legacy = await oldRead();
+  const attempted = enqueue({ owner, base: legacy, queue: [], revision: 2, format: 3 }, { daily: 90 });
+  await db.query("select public.olive_commit_v3($1,2,$2,$3::jsonb,array['daily'])",
+    [owner, attempted.queue[0]!.id, JSON.stringify({ daily: 90 })]);
+  const device = await peer(owner, enqueue(attempted, { ...edits, daily: 105 }));
+  await web.sync.sync();
+  expect(web.data.daily).toBe(105);
+  expect(web.data.habits).toEqual(older.data.habits);
+  expect(web.data.tasks).toEqual(older.data.tasks);
+  expect(device.data.goals).toEqual(older.data.goals);
+
+  const backup = decodeBackup(encodeBackup(web.data));
+  web.sync.update(emptyData(), true);
+  await reached(() => expect(web.view.status).toBe("synced"));
+  web.sync.update(backup, true);
+  await reached(() => expect(web.view.status).toBe("synced"));
+  await device.sync.sync();
+  expect(device.data.habits).toEqual(older.data.habits);
+  expect(device.data.tasks).toEqual(older.data.tasks);
+  expect(device.data.goals).toEqual(older.data.goals);
 });
 
 it("catches subscription gaps and synchronizes settings, work and floating preferences both ways", async () => {
