@@ -30,6 +30,26 @@ it("remaps offline category links together with the catalog during a legacy cach
   expect(materialize(updated!)).toMatchObject({ habits:[{ categoryIds:[remote.id] }], goals:[{ categoryIds:[remote.id] }] });
 });
 
+it("credits new sessions during a legacy upgrade without rewriting old sessions, retries or restores", () => {
+  const task = { ...newTask("Read", day), ...assignCategory(study) };
+  const span = { from: 1, to: 21, taskId: task.id, ...assignCategory(study) };
+  const saved = { id: "old", day, mode: "manual" as const, finished: 21, intervals: [span], habitIds: [] };
+  const fresh = { ...saved, id: "new", finished: 42, intervals: [{ ...span, from: 22, to: 42 }] };
+  const base = { ...emptyData(), tasks: [task], history: [saved], categories: [study],
+    habits: [{ ...habit, period: undefined, target: 7, categoryIds: undefined }] };
+  const cache = { owner: "a", format: 3 as const, revision: 1, base, queue: [] };
+  const first = enqueue(cache, { history: [fresh, saved] });
+  const second = enqueue(first, { history: [{ ...fresh, note: "Notes" }, saved] });
+  const remote = { ...base, habits: [habit] };
+  const updated = upgradeLegacyQueue(second, remote, 1000)!;
+  expect(updated.queue[0]?.patch.history?.[0]?.habitIds).toEqual(["h"]);
+  expect(materialize(updated).history.map(s => s.habitIds)).toEqual([["h"], []]);
+  const restored = enqueue(cache, { ...base, history: [fresh, saved] }, true);
+  expect(materialize(upgradeLegacyQueue(restored, remote, 1000)!).history[0]?.habitIds).toEqual([]);
+  const changed = enqueue(cache, { habits: [{ ...base.habits[0]!, target: 2 }] });
+  expect(upgradeLegacyQueue(changed, remote, 1000)).toBeNull();
+});
+
 it("counts the union of current task links and category completions, even across moves", () => {
   const d = emptyData();
   d.categories = [study, garden];

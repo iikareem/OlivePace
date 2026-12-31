@@ -47,6 +47,15 @@ select
     where p.prosecdef is distinct from (e.signature !~ '^public\.olive_(read|commit)_v[34]\(')
        or has_function_privilege('anon', p.oid, 'EXECUTE')
        or not has_function_privilege('authenticated', p.oid, 'EXECUTE')
+  ) and not exists (
+    select from (values
+      ('olivepace.olive_commit(uuid,bigint,uuid,jsonb,text[])'),
+      ('olivepace.commit_category_data(uuid,bigint,uuid,jsonb,text[])'),
+      ('olivepace.legacy_planning_patch(uuid,bigint,uuid,jsonb,text[],boolean)')
+    ) internal(signature)
+    left join pg_catalog.pg_proc p on p.oid=to_regprocedure(internal.signature)
+    where p.oid is null or has_function_privilege('anon',p.oid,'EXECUTE')
+      or has_function_privilege('authenticated',p.oid,'EXECUTE')
   ) as rpc_grants,
   exists (
     select 1 from pg_catalog.pg_publication_tables t join pg_catalog.pg_publication p using (pubname)

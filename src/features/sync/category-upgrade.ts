@@ -1,7 +1,7 @@
 import { migrateCategories, nameKey } from "../planning/categories";
 import { dataSchema } from "../data/schema";
 import { equivalent } from "../workspace/changes";
-import type { Category, Data, Entry, Habit } from "../workspace/model";
+import { savedHabitSources, type Category, type Data, type Entry, type Habit } from "../workspace/model";
 import type { Allocation } from "../focus/clock";
 import { cacheFormat, type Pending, type Stored } from "./state";
 
@@ -144,7 +144,20 @@ export function upgradeLegacyQueue(cache: Stored, base: Data, now: number): Stor
       if (patch.clock) patch.clock = translate(patch.clock);
     }
     const draft = { ...current, ...patch };
+    const priorHistory = current.history;
     current = migrateCategories(draft, now);
+    if (patch.history) {
+      // An older client could only credit direct links. Complete the snapshot
+      // once using the assignments at this operation, after ID translation.
+      const saved = new Map(priorHistory.map(s => [s.id, s]));
+      const history = current.history.map(entry => {
+        const prior = saved.get(entry.id);
+        const credit = savedHabitSources(current, entry.intervals, prior);
+        const habitIds = prior ? credit : [...new Set([...(entry.habitIds ?? []), ...(credit ?? [])])];
+        return equivalent(habitIds, entry.habitIds) ? entry : { ...entry, habitIds };
+      });
+      current = { ...current, history };
+    }
     if (!dataSchema.safeParse(current).success) return null;
     if (current.tasks !== draft.tasks) patch.tasks = current.tasks;
     if (current.categories !== draft.categories) patch.categories = current.categories;

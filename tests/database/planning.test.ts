@@ -41,13 +41,13 @@ afterAll(() => db.close());
 async function write(revision: number, doc: Partial<Data>, fields: string[] | null = null,
   operation = crypto.randomUUID(), version = 4, actor = owner) {
   const response = await db.query<{ value: { revision: number; status: string } }>(
-    `select public.olive_commit_v${version}($1,$2,$3,$4::jsonb,$5::text[]) as value`,
+    `select public.olive_commit${version === 1 ? "" : "_v" + version}($1,$2,$3,$4::jsonb,$5::text[]) as value`,
     [actor, revision, operation, JSON.stringify(doc), fields]);
   return response.rows[0]!.value;
 }
 async function read(version = 4, actor = owner) {
   const result = await db.query<{ doc: Data }>(
-    `select public.olive_read_v${version}(null,$1)->'record' as doc`, [actor]);
+    `select public.olive_read${version === 1 ? "" : "_v" + version}(null,$1)->'record' as doc`, [actor]);
   return result.rows[0]!.doc;
 }
 async function checkCredits() {
@@ -59,6 +59,74 @@ async function checkCredits() {
   expect(rows[0]!.xp).toBe(rewardsFor(record).xp);
   return rows[0]!;
 }
+
+async function withLegacyAccount(run: (id: string) => Promise<void>) {
+  const id = crypto.randomUUID();
+  await db.exec("reset role");
+  await db.query("insert into auth.users values ($1,now())", [id]);
+  await db.exec("set role authenticated");
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)", [id]);
+  try {
+    await write(0, { ...document, habits: [{ ...habit, checks: [] }] }, null, crypto.randomUUID(), 4, id);
+    await run(id);
+  } finally {
+    await db.exec("set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [owner]);
+  }
+}
+
+it.each([1,2,3])("credits fresh v%i category sessions once and preserves historical credit and restores", version =>
+  withLegacyAccount(async id => {
+    const span = { from: 1000, to: 61000, taskId: task.id, category: category.name,
+      ...(version === 3 ? { categoryId: category.id } : {}) };
+    const session = { id: crypto.randomUUID(), day, mode: "stopwatch" as const, finished: 61000,
+      intervals: [span], habitIds: [] };
+    const archived = { ...habit, id: crypto.randomUUID(), archived: true, checks: [] };
+    const before = { ...session, id: crypto.randomUUID(), finished: 62000,
+      intervals: [{ ...span, from: 61000, to: 62000 }] };
+    await write(1, { ...document, habits: [{ ...habit, checks: [] }, archived], history: [before] },
+      null, crypto.randomUUID(), 4, id);
+    const key = crypto.randomUUID();
+    const patch = { history: [before, session] };
+    expect((await write(2, patch, ["history"], key, version, id)).status).toBe("ok");
+    expect((await write(2, patch, ["history"], key, version, id)).status).toBe("replay");
+    const saved = await read(4, id);
+    expect(saved.history.map(e => e.habitIds)).toEqual([[], [habit.id]]);
+    expect(rewardsFor(saved).xp).toBe(11);
+    await write(3, { history: [before, { ...session, note: "Note only" }] }, ["history"],
+      crypto.randomUUID(), version, id);
+    expect((await read(4, id)).history.map(e => e.habitIds)).toEqual([[], [habit.id]]);
+    await db.exec("reset role");
+    expect((await db.query("select habit_id from olivepace.habit_sources where user_id=$1", [id])).rows)
+      .toEqual([{ habit_id: habit.id }]);
+    const balance = await db.query("select sum(xp_delta)::int xp from olivepace.reward_events where user_id=$1", [id]);
+    expect(balance.rows).toEqual([{ xp: 11 }]);
+    await db.exec("set role authenticated");
+    // A manual reassignment is different from an unrelated note edit.
+    const away = { ...session, intervals: [{ ...span, taskId: null, category: "", categoryId: undefined }] };
+    await write(4, { history: [before, away] }, ["history"], crypto.randomUUID(), version, id);
+    expect((await read(4, id)).history[1]?.habitIds).toEqual([]);
+    await write(5, patch, ["history"], crypto.randomUUID(), version, id);
+    expect((await read(4, id)).history[1]?.habitIds).toEqual([habit.id]);
+    await db.query("select public.olive_delete_account($1,'OlivePace')", [id]);
+    await db.exec("reset role");
+    for (const table of ["habit_categories", "goal_categories"]) {
+      expect((await db.query("select user_id from olivepace." + table + " where user_id=$1", [id])).rows).toEqual([]);
+    }
+  }));
+
+it.each([1,2,3])("rejects a v%i change to a projected schedule without losing standard edits", version =>
+  withLegacyAccount(async id => {
+    const projection = (await read(version, id)).habits[0]!;
+    const changed = { habits: [{ ...projection, days: [2] }] };
+    const key = crypto.randomUUID();
+    await expect(write(1, changed, ["habits"], key, version, id)).rejects.toThrow(/schedule/i);
+    const ordinary = { habits: [{ ...projection, title: "Keep", checks: [day] }] };
+    expect((await write(1, ordinary, ["habits"], key, version, id)).status).toBe("ok");
+    expect((await write(1, changed, ["habits"], key, version, id)).status).toBe("replay");
+    expect((await write(1, changed, ["habits"], crypto.randomUUID(), version, id)).status).toBe("conflict");
+    expect((await read(4, id)).habits[0]).toMatchObject({ title: "Keep", checks: [day], target: 5, days: [1] });
+  }));
 
 it("keeps pre-migration weekly rewards in place when an account upgrades midweek", async () => {
   await db.query("select set_config('request.jwt.claim.sub',$1,false)", [legacyOwner]);

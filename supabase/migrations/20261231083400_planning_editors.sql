@@ -161,6 +161,110 @@ create constraint trigger reconcile_rewards after update on public.profiles
   deferrable initially deferred for each row when (old.revision is distinct from new.revision)
   execute function olivepace.reconcile_rewards();
 
+-- Use the same distinct assignment pairs as the app. Splits, notes and
+-- time corrections alone must not change an earned habit check-in.
+create function olivepace.focus_assignments(doc jsonb,has_ids boolean)
+returns jsonb language sql immutable strict set search_path='' as $$
+  select jsonb_agg(pair order by pair) from (
+    select distinct jsonb_build_array(value->'taskId',
+      value->(case when has_ids then 'categoryId' else 'category' end)) as pair
+    from jsonb_array_elements(doc->'intervals')
+  ) assignments;
+$$;
+
+-- Legacy clients never see live category links. Enrich new finishes and
+-- explicit reassignments. Full restores preserve their own snapshots.
+create function olivepace.legacy_planning_patch(
+  actor uuid,expected bigint,operation uuid,doc jsonb,fields text[],has_ids boolean
+) returns jsonb language plpgsql set search_path='' as $$
+declare revision_now bigint;
+begin
+  if actor is null or actor is distinct from auth.uid() then raise exception 'Account mismatch'; end if;
+  if not (doc ?| array['habits','history']) then return doc; end if;
+  select revision into strict revision_now from public.profiles where user_id=actor for update;
+  -- The original commit returns the established conflict or replay receipt.
+  if expected is distinct from revision_now or exists(
+    select from olivepace.sync_operations where user_id=actor and operation_id=operation
+  ) then return doc; end if;
+
+  if doc ? 'habits' and exists(
+    select from jsonb_array_elements(doc->'habits') i
+    join olivepace.habits h on h.user_id=actor and h.id=(i.value->>'id')::uuid
+    where h.schedule is not null and
+      (i.value->'days',i.value->'target',i.value->'since') is distinct from
+      (h.payload->'days',h.payload->'target',h.payload->'since')
+  ) then raise exception 'Update OlivePace before changing this habit schedule'; end if;
+
+  if fields is null or not (doc ? 'history') then return doc; end if;
+  return jsonb_set(doc,'{history}',coalesce((
+    select jsonb_agg(
+      case when old.id is not null then
+        case when old.payload ? 'habitIds' then jsonb_set(i.value,'{habitIds}',old.payload->'habitIds')
+          else i.value-'habitIds' end
+      when extra.ids is null then i.value
+      else jsonb_set(i.value,'{habitIds}',coalesce(i.value->'habitIds','[]') || extra.ids) end
+      order by i.ordinality)
+    from jsonb_array_elements(doc->'history') with ordinality i
+    left join olivepace.sessions old on old.user_id=actor and old.id=(i.value->>'id')::uuid and not old.live
+      and olivepace.focus_assignments(i.value,has_ids)=olivepace.focus_assignments(
+        case when has_ids then olivepace.focus_with_categories(actor,old.payload) else old.payload end,has_ids)
+    left join lateral (
+      select jsonb_agg(distinct h.id) ids
+      from jsonb_array_elements(i.value->'intervals') span
+      join olivepace.task_categories c on c.user_id=actor and
+        case when has_ids then c.id=(span.value->>'categoryId')::uuid
+          else c.name_key=olivepace.category_key(span.value->>'category') end
+      join olivepace.habit_categories link on link.user_id=actor and link.category_id=c.id
+      join olivepace.habits h on h.user_id=actor and h.id=link.habit_id
+      where old.id is null and h.payload->>'archived' is distinct from 'true'
+        and not coalesce(i.value->'habitIds' ? h.id::text,false)
+    ) extra on true
+  ),'[]'));
+end;
+$$;
+
+-- v3 still has interval category IDs here. v1 and v2 only have labels.
+-- Mark the nested call for the duration of the existing category projection
+-- so the v1 adapter never transforms an already processed record twice.
+alter function olivepace.commit_categories(uuid,bigint,uuid,jsonb,text[]) rename to commit_category_data;
+alter function olivepace.commit_category_data(uuid,bigint,uuid,jsonb,text[]) set olivepace.projected = 'yes';
+alter function public.olive_commit(uuid,bigint,uuid,jsonb,text[]) set schema olivepace;
+
+create function public.olive_commit(
+  p_owner uuid,p_revision bigint,p_operation uuid,p_record jsonb,p_fields text[] default null
+) returns jsonb language plpgsql security definer set search_path='' as $$
+begin
+  if current_setting('olivepace.projected',true) is distinct from 'yes' then
+    p_record:=olivepace.legacy_planning_patch(p_owner,p_revision,p_operation,p_record,p_fields,false);
+  end if;
+  return olivepace.olive_commit(p_owner,p_revision,p_operation,p_record,p_fields);
+end;
+$$;
+
+create function olivepace.commit_categories(
+  p_owner uuid,p_revision bigint,p_operation uuid,p_record jsonb,p_fields text[]
+) returns jsonb language plpgsql security definer set search_path='' as $$
+begin
+  return olivepace.commit_category_data(p_owner,p_revision,p_operation,
+    olivepace.legacy_planning_patch(p_owner,p_revision,p_operation,p_record,p_fields,true),p_fields);
+end;
+$$;
+
+-- SQL-standard bodies bind the function OID at creation. Point the v3
+-- entry point at the compatibility adapter, leaving the core private.
+create or replace function public.olive_commit_v3(
+  p_owner uuid,p_revision bigint,p_operation uuid,p_record jsonb,p_fields text[] default null
+) returns jsonb language sql security invoker set search_path=''
+return olivepace.commit_categories(p_owner,p_revision,p_operation,p_record,p_fields);
+
+revoke all on function olivepace.focus_assignments(jsonb,boolean),
+  olivepace.legacy_planning_patch(uuid,bigint,uuid,jsonb,text[],boolean),
+  olivepace.olive_commit(uuid,bigint,uuid,jsonb,text[]),olivepace.commit_category_data(uuid,bigint,uuid,jsonb,text[]),
+  public.olive_commit(uuid,bigint,uuid,jsonb,text[]),olivepace.commit_categories(uuid,bigint,uuid,jsonb,text[])
+  from public,anon,authenticated;
+grant execute on function public.olive_commit(uuid,bigint,uuid,jsonb,text[]),
+  olivepace.commit_categories(uuid,bigint,uuid,jsonb,text[]) to authenticated;
+
 create function olivepace.read_planning(p_since bigint,p_owner uuid,p_device uuid,p_alerts boolean)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare actor uuid:=auth.uid(); snapshot jsonb; doc jsonb;
@@ -218,7 +322,7 @@ begin
       from jsonb_array_elements(doc->'goals') with ordinality),'[]'));
   end if;
 
-  receipt:=public.olive_commit_v3(actor,p_revision,p_operation,doc,p_fields);
+  receipt:=olivepace.commit_category_data(actor,p_revision,p_operation,doc,p_fields);
   if receipt->>'status'<>'ok' then return receipt; end if;
   version:=(receipt->>'revision')::bigint;
   if doc ? 'tasks' then
