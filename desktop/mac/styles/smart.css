@@ -1,0 +1,27 @@
+
+/* Adding and choosing */
+.dim.top{place-items:start center;padding-top:112px}
+.adder{width:600px;border-radius:16px;background:var(--surface);box-shadow:var(--pop);position:relative}
+.adder .in{position:relative;margin:18px 20px 0;height:32px;font-size:20px;line-height:32px;letter-spacing:-.012em}
+.adder .in input,.adder .mir{position:absolute;inset:0;width:100%;height:32px;padding:0;font:inherit;letter-spacing:inherit;white-space:pre;user-select:text}
+.adder .mir{color:transparent;overflow:hidden;pointer-events:none}.adder .mir mark{color:transparent;background:var(--selected);border-radius:5px;box-shadow:0 0 0 2px var(--selected)}
+.adder input::placeholder{color:var(--quiet)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:14px 20px 16px}
+.chip{height:28px;border-radius:8px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;color:var(--quiet);box-shadow:inset 0 0 0 .5px var(--line)}
+.chip svg{width:14px;height:14px}.chip:hover,.chip.open{background:var(--hover)}.chip.set{background:var(--selected);color:var(--ink);box-shadow:none}.chip.set>svg:first-child{color:var(--primary)}
+.chip.sug{box-shadow:none;border:1px dashed color-mix(in srgb,var(--primary) 50%,transparent);color:var(--ink)}.chip i.c{width:8px;height:8px;border-radius:50%;background:var(--c)}.chip .x{margin-inline-end:-4px;color:var(--secondary);display:flex}.chip .x svg{width:12px;height:12px}
+.note{display:flex;align-items:center;gap:8px;margin:0 20px 14px;font-size:12px;color:var(--secondary)}.note b{font-weight:550;color:var(--ink)}.note svg{width:14px;height:14px}.note.w svg{color:var(--warning)}
+.adder .ft{display:flex;align-items:center;gap:12px;padding:10px 14px 10px 12px;border-top:.5px solid var(--line)}
+.many{padding:0 12px 12px}.many .li{margin:0;min-height:36px}.many .li .t{font-size:13px}
+.menu{border-radius:12px;background:light-dark(#fff,#24302c);box-shadow:var(--pop);padding:5px;width:280px;text-align:start}
+.menu.pop{position:absolute;z-index:12}
+.menu .q{display:flex;align-items:center;gap:8px;height:32px;padding:0 9px;margin-bottom:4px;border-radius:8px;background:var(--hover);color:var(--secondary)}.menu .q input::placeholder{color:var(--quiet)}.menu .q input{flex:1;min-width:0;color:var(--ink);user-select:text}
+.menu h6{font-size:11px;line-height:14px;font-weight:600;color:var(--quiet);padding:8px 9px 4px}
+.op{display:flex;align-items:center;gap:9px;min-height:30px;padding:0 9px;border-radius:7px;width:100%;text-align:start}.op.hi{background:var(--selected)}.op .l{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.op .l u{text-decoration:none;font-weight:700}
+.op .cap{white-space:nowrap}.op>svg{color:var(--primary);width:14px;height:14px}.op .gm{width:20px;height:20px}.op.new{color:var(--primary);font-weight:550}.menu hr{border:0;border-top:.5px solid var(--line);margin:5px 9px}
+.bx{width:15px;height:15px;border-radius:4px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--secondary) 55%,transparent);display:grid;place-items:center;flex:none}.bx.on{background:var(--primary);color:var(--on-primary);box-shadow:none}.bx svg{width:10px;height:10px;stroke-width:3.2}
+.mon{display:grid;grid-template-columns:repeat(7,1fr);padding:2px 4px 4px;text-align:center}.mon>*{height:28px;display:grid;place-items:center;border-radius:7px;position:relative;font-size:12px}.mon .cap{height:20px;font-size:10px}.mon button:hover{background:var(--hover)}.mon .o2{color:var(--quiet)}.mon .on{background:var(--primary);color:var(--on-primary);font-weight:600}.mon .has:after{content:"";position:absolute;bottom:3px;width:3px;height:3px;border-radius:50%;background:currentColor;opacity:.6}
+.board{width:1180px;height:760px;background:var(--canvas);padding:34px 48px;display:grid;grid-template-columns:repeat(3,300px);justify-content:space-between;align-items:start}.board>div{display:grid;gap:26px}
+.adder input:focus-visible,.menu input:focus-visible{outline:0}.sheet:has(.pop){overflow:visible}
+.board h2{font-size:15px;line-height:20px;font-weight:650}.board p{margin:2px 0 12px;font-size:12px;line-height:16px;color:var(--secondary)}.board .menu{width:300px}
+.toast{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);z-index:14;display:flex;gap:14px;align-items:center;height:36px;padding:0 14px;border-radius:10px;background:var(--ink);color:var(--surface);font-weight:500}

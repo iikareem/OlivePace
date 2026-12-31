@@ -1,0 +1,16 @@
+{
+  "name": "olivepace-mac",
+  "productName": "OlivePace",
+  "version": "0.2.2",
+  "description": "OlivePace — Grow at your own pace.",
+  "author": "OlivePace contributors",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "assets": "node build.mjs",
+    "design": "node design/compare.mjs",
+    "check": "tsc -p tsconfig.json",
+    "test": "vitest run --config vitest.config.mjs",
+    "tauri": "CARGO_ENCODED_RUSTFLAGS=\"--remap-path-prefix=$HOME=home\" tauri build"
+  }
+}
