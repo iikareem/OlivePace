@@ -29,9 +29,11 @@ The [hosted app](https://olivepace.vercel.app/today) requires sign-in. The [loca
 
 ## Desktop downloads
 
-The [v0.2.1 prerelease](https://github.com/zaitounish/OlivePace/releases/tag/v0.2.1) adds automatic updates. Install this version once to enable future updates on your desktop. Choose an x64 package for your operating system.
+The [v0.2.2 prerelease](https://github.com/zaitounish/OlivePace/releases/tag/v0.2.2) lets you pick existing tasks for Today, schedule weekly, monthly or custom habits, and link categories to habits and goals. It also updates the task and time block editors and makes search menus follow your theme.
 
-[Windows installer](https://github.com/zaitounish/OlivePace/releases/download/v0.2.1/OlivePace-0.2.1-win-x64.exe) · [Linux AppImage](https://github.com/zaitounish/OlivePace/releases/download/v0.2.1/OlivePace-0.2.1-linux-x64.AppImage) · [Debian package](https://github.com/zaitounish/OlivePace/releases/download/v0.2.1/OlivePace-0.2.1-linux-x64.deb) · [SHA-256 checksums](https://github.com/zaitounish/OlivePace/releases/download/v0.2.1/SHA256SUMS.txt)
+Already on 0.2.1? Open **Settings → App updates → Check and download**. For a first install or an upgrade from 0.2.0 or earlier, choose an x64 package below.
+
+[Windows installer](https://github.com/zaitounish/OlivePace/releases/download/v0.2.2/OlivePace-0.2.2-win-x64.exe) · [Linux AppImage](https://github.com/zaitounish/OlivePace/releases/download/v0.2.2/OlivePace-0.2.2-linux-x64.AppImage) · [Debian package](https://github.com/zaitounish/OlivePace/releases/download/v0.2.2/OlivePace-0.2.2-linux-x64.deb) · [SHA-256 checksums](https://github.com/zaitounish/OlivePace/releases/download/v0.2.2/SHA256SUMS.txt)
 
 The packages are unsigned at the operating system level. The updater checks a signed release manifest and verifies the downloaded file before installation. Native upgrade behavior and live desktop-to-web sync still need end-to-end testing.
 
@@ -94,7 +96,7 @@ When reconnecting, wait for **Synced** before switching devices. Independent set
 Open **Settings → App updates** to see the installed version or check manually. Updates leave your timer and account data in place.
 
 - **Web and installed PWA** — The app checks for a new deployment while open, on reconnect, and when you return. It waits for all open tabs to be idle and synced. Running timers, paused sessions, breaks, and unsaved forms delay the refresh. If you still have an older version open, wait for **Synced**, close every OlivePace tab and installed web app window, then reopen the app online.
-- **Windows and Linux AppImage** — Install [v0.2.1](#desktop-downloads) once. Official builds check GitHub at startup and hourly. They download verified updates and apply them when you quit after your timer ends and your work syncs. If you use the system tray, choose **Quit**. Open the app again to use the new version. Keep the original AppImage filename or use `OlivePace.AppImage`.
+- **Windows and Linux AppImage** — Official builds from 0.2.1 onward check GitHub at startup and hourly. They download verified updates and apply them when you quit after your timer ends and your work syncs. If you use the system tray, choose **Quit**. Open the app again to use the new version. Keep the original AppImage filename or use `OlivePace.AppImage`.
 - **Debian and Ubuntu** — The app downloads the verified package. Choose **Show package** in Settings, quit OlivePace, then open the file in the system installer to approve the upgrade.
 - **Preferences** — Automatic desktop updates are enabled by default. You can disable them on each device. Prerelease builds receive newer prereleases and stable versions. Stable builds only follow stable releases. Update checks contact GitHub without sending your OlivePace credentials or workspace records.
 
