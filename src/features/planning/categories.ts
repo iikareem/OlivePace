@@ -280,6 +280,7 @@ export function taskState(data: Data, id: string, state: "archive" | "restore" |
 export function duplicateTask(task: Task): Task {
   return {
     ...task,
+    pinnedOn: undefined,
     id: crypto.randomUUID(),
     done: false,
     queued: false,

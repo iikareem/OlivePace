@@ -1,5 +1,19 @@
 import { dayStart, shiftDay, type Task, type Block } from "../workspace/model";
 
+export function forToday(task: Task, day: string) {
+  return !task.archived && (task.pinnedOn === day || task.date === day ||
+    (!task.done && !!task.date && task.date < day));
+}
+
+export function pinForToday(tasks: Task[], ids: string[], day: string | null) {
+  const chosen = new Set(ids);
+  return tasks.map(task => {
+    if (!chosen.has(task.id) || task.archived) return task;
+    if (day && (task.done || forToday(task, day))) return task;
+    return { ...task, pinnedOn: day ?? undefined };
+  });
+}
+
 export function recurring(tasks: Task[], through: string) {
   const known = new Set(tasks.map((t) => t.template + "/" + t.occurrence));
   const added: Task[] = [];
@@ -14,6 +28,7 @@ export function recurring(tasks: Task[], through: string) {
         date,
         template: base.id,
         occurrence: date,
+        pinnedOn: undefined,
         repeat: undefined,
         done: false,
         completed: undefined,

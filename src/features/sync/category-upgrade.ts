@@ -78,6 +78,11 @@ export function upgradeLegacyQueue(cache: Stored, base: Data, now: number): Stor
         };
       });
     }
+    function remapLinks<T extends { categoryIds?: string[] }>(item: T): T {
+      return item.categoryIds ? { ...item, categoryIds: [...new Set(item.categoryIds.map(mapped))] } : item;
+    }
+    if (patch.habits) patch.habits = patch.habits.map(remapLinks);
+    if (patch.goals) patch.goals = patch.goals.map(remapLinks);
     if (patch.history || patch.clock) {
       const previous = new Map(
         [...current.history, ...(current.clock ? [current.clock] : [])].map((e) => [e.id, e]),

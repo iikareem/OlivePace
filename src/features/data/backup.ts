@@ -6,7 +6,7 @@ import type { Data } from "../workspace/model";
 import { dataSchema } from "./schema";
 import { categoryName, migrateCategories } from "../planning/categories";
 
-const backup = z.strictObject({ version: z.union([z.literal(1), z.literal(2)]), data: dataSchema });
+const backup = z.strictObject({ version: z.union([z.literal(1), z.literal(2), z.literal(3)]), data: dataSchema });
 export function encodeBackup(data: Data, now = currentTime()) {
   const record = { ...data, notifications: false, clock: data.clock ? pauseClock(data.clock, now) : null };
   delete record.alertDevice;
@@ -14,7 +14,9 @@ export function encodeBackup(data: Data, now = currentTime()) {
     record.clock = { ...record.clock };
     delete record.clock.alertDevice;
   }
-  const version = data.categories || data.planView || data.insightGroup || data.insightChart ||
+  const planning = data.tasks.some(t => t.pinnedOn) || data.habits.some(h => h.period || h.previous || h.categoryIds) ||
+    data.goals.some(g => g.categoryIds);
+  const version = planning ? 3 : data.categories || data.planView || data.insightGroup || data.insightChart ||
     data.tasks.some((task) => task.removed || task.completedCategoryId !== undefined) ? 2 : 1;
   return JSON.stringify({ version, data: record });
 }

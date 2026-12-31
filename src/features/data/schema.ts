@@ -2,8 +2,9 @@ import { soundIds } from "../focus/sounds";
 import { palettes } from "../../lib/preferences";
 import { z } from "zod";
 import { items } from "../garden/rewards";
-import { categoryIcons, type Data } from "../workspace/model";
+import { categoryIcons, type Data, type HabitSchedule } from "../workspace/model";
 import { isFallback, nameKey } from "../planning/categories";
+import { targetLimit } from "../progress/progress";
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,70}$/);
 const day = z.iso.date().refine((d) => d >= "1900-01-01" && d <= "9998-12-31");
@@ -54,6 +55,7 @@ const task = z.strictObject({
   ...named,
   done: bool,
   date: optionalDay,
+  pinnedOn: day.optional(),
   minutes: z.int().min(0).max(100000),
   priority: z.int().min(0).max(2),
   category,
@@ -75,17 +77,28 @@ const task = z.strictObject({
     .regex(/^((?:[01]\d|2[0-3]):[0-5]\d)?$/)
     .optional(),
 });
+const categoryRefs = z.array(z.uuid()).refine(distinct).optional();
+const scheduleFields = {
+  days: z.array(z.int().min(0).max(6)).min(1).max(7).refine(distinct),
+  target: z.int().min(1),
+  period: z.enum(["week", "month", "custom"]).optional(),
+  every: z.int().min(1).max(3650).optional(),
+};
+const validSchedule = (h: HabitSchedule) =>
+  (h.period === "custom") === (h.every !== undefined) && h.target <= targetLimit(h.period, h.days, h.every);
 const habit = z
   .strictObject({
     ...named,
-    days: z.array(z.int().min(0).max(6)).min(1).max(7).refine(distinct),
-    target: z.int().min(1).max(7),
+    ...scheduleFields,
+    previous: z.array(z.strictObject({ ...scheduleFields, until: day }).refine(validSchedule)).optional(),
+    categoryIds: categoryRefs,
     checks: dates,
     rest: dates,
     since: day,
     archived: bool.optional(),
   })
-  .refine((h) => h.days.length >= h.target);
+  .refine(validSchedule)
+  .refine(h => h.previous?.every((row, i, rows) => row.until > (rows[i - 1]?.until ?? h.since)) ?? true);
 const session = z
   .strictObject({
     id,
@@ -151,6 +164,7 @@ export const dataSchema = z
       z.strictObject({
         ...named,
         due: optionalDay,
+        categoryIds: categoryRefs,
         done: bool,
         milestones: z.array(z.strictObject({ ...named, done: bool })),
       }),
@@ -206,6 +220,7 @@ function validLinks(d: Data) {
   const tasks = new Map(d.tasks.map((t) => [t.id, t]));
   const categories = new Map(d.categories?.map((c) => [c.id, c]));
   if (categories.size !== (d.categories?.length ?? 0)) return false;
+  if ([...d.habits, ...d.goals].some(item => item.categoryIds?.some(id => !categories.has(id)))) return false;
   if (!distinct([...categories.values()].filter((c) => c.status !== "removed").map((c) => nameKey(c.name)))) return false;
   if (d.clock?.categoryId && !categories.has(d.clock.categoryId)) return false;
   if (d.tasks.some((t) => {

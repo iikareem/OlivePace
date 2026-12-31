@@ -13,7 +13,7 @@ import {
   type Screen,
   type Task,
 } from "../workspace/model";
-import { recurring } from "./planning";
+import { forToday, recurring } from "./planning";
 import {
   activeCategories,
   assignCategory,
@@ -265,7 +265,7 @@ export function TaskList({
     (task) =>
       !task.archived &&
       (!queue || (task.queued && !task.done)) &&
-      (!today || task.date === day || (!task.done && task.date && task.date < day)),
+      (!today || forToday(task, day)),
   );
   const times = new Map<string, number>();
   const byCategory = new Map<string, number>();

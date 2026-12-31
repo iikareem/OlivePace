@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { digits, minute, pauseClock, totalTime, type Interval } from "./clock";
-import { habitSources, localDay, nameOf, timeOf, type Entry, type Screen } from "../workspace/model";
+import { savedHabitSources, localDay, nameOf, timeOf, type Entry, type Screen } from "../workspace/model";
 import { assignCategory } from "../planning/categories";
 import { CategoryOptions, categoryLabel } from "../planning/category-controls";
 
@@ -59,10 +59,6 @@ function EntryForm({ screen, entry, close }: { screen: Screen; entry: Entry; clo
             return;
           }
           const finished = intervals.at(-1)!.to;
-          const originalTasks = new Set(entry.intervals.map((i) => i.taskId));
-          const sameTasks =
-            intervals.every((i) => originalTasks.has(i.taskId)) &&
-            entry.intervals.every((i) => intervals.some((r) => r.taskId === i.taskId));
           const changed = merge({
             ...entry,
             intervals,
@@ -71,7 +67,7 @@ function EntryForm({ screen, entry, close }: { screen: Screen; entry: Entry; clo
             note: String(form.get("note")).trim(),
             activity: String(form.get("activity")).trim(),
             rating: Number(form.get("rating")) || undefined,
-            habitIds: existing && sameTasks ? entry.habitIds : habitSources(data.tasks, intervals, data.habits),
+            habitIds: savedHabitSources(data, intervals, existing ? entry : undefined),
           });
           if (!changed) return;
           update({ history: [...others, changed].sort((a, b) => b.finished - a.finished) });

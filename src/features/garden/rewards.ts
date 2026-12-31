@@ -1,6 +1,6 @@
 import { minute, totalTime } from "../focus/clock";
 import { goalProgress, type Data } from "../workspace/model";
-import { weekFor } from "../progress/progress";
+import { habitPeriod } from "../progress/progress";
 
 export const rewardRules = {
   minute: 1,
@@ -77,13 +77,15 @@ export function rewardsFor(data: Data, rules = rewardRules) {
       ...sessions.filter((s) => s.habitIds?.includes(habit.id)).map((s) => s.day),
     ]);
     checkins += dates.size;
-    const totals = new Map<string, number>();
+    const totals = new Map<string, { days: number; target: number }>();
     for (const date of dates) {
       addDay(date);
-      const week = weekFor(date, data.weekLocale ?? "en")[0]!;
-      totals.set(week, (totals.get(week) ?? 0) + 1);
+      const { first, target } = habitPeriod(habit, date, data.weekLocale ?? "en");
+      const total = totals.get(first) ?? { days: 0, target };
+      total.days++;
+      totals.set(first, total);
     }
-    weeks += [...totals.values()].filter((n) => n >= habit.target).length;
+    weeks += [...totals.values()].filter(t => t.target > 0 && t.days >= t.target).length;
   }
   const milestones = data.goals.flatMap((g) => g.milestones.filter((m) => m.done)).length;
   const goals = data.goals.filter((g) => goalProgress(data, g) === 1).length;

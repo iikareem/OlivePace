@@ -32,6 +32,7 @@ export type InsightChart = "bars" | "donut" | "table";
 export type Task = Named & {
   done: boolean;
   date: string;
+  pinnedOn?: string;
   minutes: number;
   priority: number;
   category: string;
@@ -50,15 +51,26 @@ export type Task = Named & {
   archived?: boolean;
   dueTime?: string;
 };
-export type Habit = Named & {
+export type HabitSchedule = {
   days: number[];
   target: number;
+  period?: "week" | "month" | "custom";
+  every?: number;
+};
+export type Habit = Named & HabitSchedule & {
+  previous?: (HabitSchedule & { until: string })[];
+  categoryIds?: string[];
   checks: string[];
   rest: string[];
   archived?: boolean;
   since: string;
 };
-export type Goal = Named & { due: string; milestones: (Named & { done: boolean })[]; done: boolean };
+export type Goal = Named & {
+  due: string;
+  milestones: (Named & { done: boolean })[];
+  categoryIds?: string[];
+  done: boolean;
+};
 export type Entry = {
   id: string;
   mode: Mode | "manual";
@@ -188,18 +200,39 @@ export function habitDone(data: Data, habit: Habit, day: string) {
   );
 }
 
+export function goalTasks(data: Data, goal: Goal) {
+  const categories = new Set(goal.categoryIds);
+  return data.tasks.filter(task => {
+    if (task.archived && !task.done) return false;
+    const category = task.done && task.completedCategoryId !== undefined ? task.completedCategoryId : task.categoryId;
+    return task.goals?.includes(goal.id) || (!!category && categories.has(category));
+  });
+}
+
 export function goalProgress(data: Data, goal: Goal) {
-  const items = goal.milestones.length
-    ? goal.milestones
-    : data.tasks.filter((task) => task.goals?.includes(goal.id) && (!task.archived || task.done));
+  const items = goal.milestones.length ? goal.milestones : goalTasks(data, goal);
   return items.length ? items.filter((item) => item.done).length / items.length : Number(goal.done);
 }
 
 export function habitSources(tasks: Task[], intervals: Interval[], habits?: Habit[]) {
   const ids = new Set(intervals.map((i) => i.taskId));
-  const active = habits && new Set(habits.filter(h => !h.archived).map(h => h.id));
   const links = new Set(tasks.filter((task) => ids.has(task.id)).flatMap((task) => task.habits ?? []));
-  return [...links].filter(id => !active || active.has(id));
+  if (!habits) return [...links];
+  // Each allocation carries its own category, even after a task moves mid-session.
+  const categories = new Set(intervals.map(i => i.categoryId));
+  return habits.filter(h => !h.archived &&
+    (links.has(h.id) || h.categoryIds?.some(id => categories.has(id)))).map(h => h.id);
+}
+
+export function savedHabitSources(data: Data, intervals: Interval[], saved?: Pick<Entry, "intervals" | "habitIds">) {
+  if (saved) {
+    // Time corrections and splits with the same assignments must not re-link past work.
+    const key = (i: Interval) => (i.taskId ?? "") + "/" + (i.categoryId ?? "");
+    const before = new Set(saved.intervals.map(key));
+    const after = new Set(intervals.map(key));
+    if (before.size === after.size && [...after].every(k => before.has(k))) return saved.habitIds;
+  }
+  return habitSources(data.tasks, intervals, data.habits);
 }
 
 export function entryFrom(clock: Clock, tasks: Task[], now: number, habits: Habit[]): Entry | null {
