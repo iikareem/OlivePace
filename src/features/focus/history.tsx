@@ -6,7 +6,9 @@ import { Dialog } from "@/components/ui/dialog";
 import { digits, minute, pauseClock, totalTime, type Interval } from "./clock";
 import { savedHabitSources, localDay, nameOf, timeOf, type Entry, type Screen } from "../workspace/model";
 import { assignCategory } from "../planning/categories";
-import { CategoryOptions, categoryLabel } from "../planning/category-controls";
+import { CategoryPicker, categoryLabel } from "../planning/category-controls";
+import { Picker } from "@/components/ui/picker";
+import { taskChoices } from "../planning/choices";
 
 function localValue(ms: number) {
   return new Date(ms - new Date(ms).getTimezoneOffset() * minute).toISOString().slice(0, 19);
@@ -17,7 +19,7 @@ export function overlaps(a: Interval, b: Interval) {
 }
 
 function EntryForm({ screen, entry, close }: { screen: Screen; entry: Entry; close: () => void }) {
-  const { t, locale, data, update, now } = screen;
+  const { t, data, update, now } = screen;
   const [rows, setRows] = useState(entry.intervals);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
@@ -76,32 +78,16 @@ function EntryForm({ screen, entry, close }: { screen: Screen; entry: Entry; clo
       >
         {rows.map((row, index) => (
           <fieldset className="op-stack allocation" key={index}>
-            <label>
-              {t("Task", "المهمة")}
-              <select
-                value={row.taskId ?? ""}
-                onChange={(e) => {
-                  const task = data.tasks.find((i) => i.id === e.target.value);
-                  apply(index, { taskId: task?.id ?? null, category: task?.category, categoryId: task?.categoryId });
-                }}
-              >
-                <option value="">{t("Unassigned", "من غير مهمة")}</option>
-                {data.tasks
-                  .filter((task) => !task.archived || task.id === row.taskId)
-                  .map((task) => (
-                    <option key={task.id} value={task.id}>
-                      {nameOf(task, locale)}{task.category && " · " + task.category}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              {t("Recorded category", "التصنيف المسجّل")}
-              <select name={"category" + index} value={row.categoryId ?? ""} onChange={(e) =>
-                apply(index, assignCategory(data.categories?.find((c) => c.id === e.target.value)))}>
-                <CategoryOptions screen={screen} current={row.categoryId} />
-              </select>
-            </label>
+            <Picker name={"historyTask" + index} showLabel t={t} label={t("Task", "المهمة")}
+              value={row.taskId ?? ""} choices={taskChoices(screen,
+                data.tasks.filter(task => !task.archived || task.id === row.taskId), t("Unassigned", "من غير مهمة"))}
+              choose={id => {
+                const task = data.tasks.find(item => item.id === id);
+                apply(index, { taskId: task?.id ?? null, category: task?.category, categoryId: task?.categoryId });
+              }} />
+            <CategoryPicker name={"category" + index} screen={screen} showLabel current={row.categoryId}
+              label={t("Recorded category", "التصنيف المسجّل")} value={row.categoryId ?? ""}
+              change={id => apply(index, assignCategory(data.categories?.find(c => c.id === id)))} />
             {(["from", "to"] as const).map((key) => (
               <label key={key}>
                 {key === "from" ? t("From", "من") : t("To", "لحد")}

@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
+import { Picker, type Choice } from "@/components/ui/picker";
 import { currentTime } from "../sync/clock-source";
 import { equivalent } from "../workspace/changes";
 import { categoryIcons, type Category, type Data, type Screen, type Translate } from "../workspace/model";
@@ -69,26 +70,32 @@ export function CategoryMark({ category }: { category?: Category }) {
   );
 }
 
-export function CategoryOptions({
-  screen,
-  exclude,
-  current,
-}: {
+export function categoryChoices(screen: Screen, categories: Category[]): Choice[] {
+  return categories.map(c => ({
+    id: c.id, label: categoryLabel(screen.t, c), icon: <CategoryMark category={c} />, detail: c.description,
+  }));
+}
+
+export function CategoryPicker({ screen, label, name, value, change, exclude, filter, showLabel, current }: {
   screen: Screen;
+  label: string;
+  name: string;
+  value?: string;
+  change?: (id: string) => void;
   exclude?: string;
+  filter?: Category[];
+  showLabel?: boolean;
   current?: string;
 }) {
+  const [local, setLocal] = useState("");
+  const options = filter ?? screen.data.categories?.filter(c =>
+    c.id !== exclude && (c.status === "active" || c.id === current)) ?? [];
+  const choices = categoryChoices(screen, options);
+  choices.unshift({ id: "", label: fallbackLabel(screen.t), icon: <CategoryMark /> });
+  if (filter) choices.unshift({ id: "all", label: screen.t("All categories", "كل التصنيفات") });
   return (
-    <>
-      <option value="">{fallbackLabel(screen.t)}</option>
-      {screen.data.categories
-        ?.filter((c) => c.id !== exclude && (c.status === "active" || c.id === current))
-        .map((c) => (
-          <option key={c.id} value={c.id}>
-            {categoryLabel(screen.t, c)}
-          </option>
-        ))}
-    </>
+    <Picker t={screen.t} label={label} name={name} choices={choices} showLabel={showLabel}
+      value={value ?? (options.some(c => c.id === local) ? local : "")} choose={change ?? setLocal} />
   );
 }
 
@@ -309,16 +316,8 @@ export function CategoryEditor({
           </div>
           {mode === "remove" && !!tasks.length && (
             <>
-              <label>
-                {t("Move tasks to", "انقل المهام لـ")}
-                <select
-                  name="destination"
-                  value={destination}
-                  onChange={(e) => setDestination(e.target.value)}
-                >
-                  <CategoryOptions screen={screen} exclude={draft.id} />
-                </select>
-              </label>
+              <CategoryPicker screen={screen} name="destination" showLabel label={t("Move tasks to", "انقل المهام لـ")}
+                value={destination} change={setDestination} exclude={draft.id} />
               {!archived && (
                 <button className="op-secondary" disabled={stale} onClick={() => setMode("archive")}>
                   {t("Archive with tasks", "أرشف مع المهام")}

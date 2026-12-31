@@ -1,5 +1,5 @@
 import { minute, totalTime } from "../focus/clock";
-import { goalProgress, type Data } from "../workspace/model";
+import { goalProgress, habitDates, type Data } from "../workspace/model";
 import { habitPeriod } from "../progress/progress";
 
 export const rewardRules = {
@@ -72,10 +72,7 @@ export function rewardsFor(data: Data, rules = rewardRules) {
   let checkins = 0,
     weeks = 0;
   for (const habit of data.habits) {
-    const dates = new Set([
-      ...habit.checks,
-      ...sessions.filter((s) => s.habitIds?.includes(habit.id)).map((s) => s.day),
-    ]);
+    const dates = habitDates(sessions, habit);
     checkins += dates.size;
     const totals = new Map<string, { days: number; target: number }>();
     for (const date of dates) {

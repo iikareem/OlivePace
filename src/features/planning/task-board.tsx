@@ -16,7 +16,7 @@ import { assignCategory, moveCategory, moveTasks, nameKey, tasksByCategory, undo
 import {
   CategoryEditor,
   CategoryMark,
-  CategoryOptions,
+  CategoryPicker,
   categoryLabel,
   colorStyle,
 } from "./category-controls";
@@ -185,24 +185,8 @@ export function TaskBoard({ screen, edit, times, byCategory }: Props) {
           <option value="archived">{t("Archived", "الأرشيف")}</option>
           <option value="removed">{t("Removed", "المحذوفات")}</option>
         </select>
-        <select
-          name="filterCategory"
-          aria-label={t("Filter by category", "فلتر حسب التصنيف")}
-          className="op-input"
-          value={filtered}
-          onChange={(e) => {
-            setCategoryFilter(e.target.value);
-            setSelection(undefined);
-          }}
-        >
-          <option value="all">{t("All categories", "كل التصنيفات")}</option>
-          <option value="">{categoryLabel(t)}</option>
-          {categories.map((c) => (
-            <option value={c.id} key={c.id}>
-              {categoryLabel(t, c)}
-            </option>
-          ))}
-        </select>
+        <CategoryPicker screen={screen} name="filterCategory" label={t("Filter by category", "فلتر حسب التصنيف")}
+          value={filtered} filter={categories} change={id => { setCategoryFilter(id); setSelection(undefined); }} />
       </div>
       <div className="op-actions justify-between my-2">
         <button className="text-action" onClick={() => setCategoryEditor("new")}>
@@ -241,15 +225,8 @@ export function TaskBoard({ screen, edit, times, byCategory }: Props) {
               : t("Select all", "اختار الكل")}{" "}
             · {selected.length}
           </button>
-          <select
-            className="op-input"
-            name="bulkDestination"
-            aria-label={t("Destination category", "التصنيف الجديد")}
-            value={destination}
-            onChange={(e) => setDestination(e.target.value)}
-          >
-            <CategoryOptions screen={screen} />
-          </select>
+          <CategoryPicker screen={screen} name="bulkDestination" label={t("Destination category", "التصنيف الجديد")}
+            value={destination} change={setDestination} />
           <button
             className="op-primary"
             disabled={!selected.length || !destinationValid}

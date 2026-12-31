@@ -6,12 +6,14 @@ export function Dialog({
   close,
   closeLabel,
   dismissible = true,
+  icon,
   children,
 }: {
   title: string;
   close: () => void;
   closeLabel: string;
   dismissible?: boolean;
+  icon?: ReactNode;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -25,7 +27,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className="op-dialog"
+      className={icon ? "op-dialog editor-dialog" : "op-dialog"}
       aria-labelledby={id}
       onCancel={(e) => {
         e.preventDefault();
@@ -37,7 +39,7 @@ export function Dialog({
     >
       <div className="op-dialog-body">
         <div className="op-row justify-between">
-          <h2 id={id}>{title}</h2>
+          <h2 id={id}>{icon && <span className="editor-icon" aria-hidden="true">{icon}</span>}{title}</h2>
           {dismissible && (
             <button className="icon-button" type="button" onClick={close} aria-label={closeLabel}>
               <X size={20} />

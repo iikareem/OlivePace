@@ -125,8 +125,8 @@
   --color-shadow: color-mix(in srgb, var(--color-ink) 6%, transparent);
   --panel-shadow: color-mix(in srgb, var(--color-shadow) 42%, transparent);
   --tab-shadow: var(--color-shadow);
-  --menu-shadow: color-mix(in srgb, var(--color-ink) 18%, transparent);
-  --dialog-overlay: color-mix(in srgb, var(--color-ink) 48%, transparent);
+  --menu-shadow: light-dark(color-mix(in srgb, var(--color-ink) 18%, transparent), rgb(0 0 0 / 38%));
+  --dialog-overlay: light-dark(color-mix(in srgb, var(--color-ink) 48%, transparent), rgb(8 14 12 / 52%));
   --timer-accent: var(--color-primary);
   --timer-track: var(--color-tint);
   --timer-marker: var(--color-line);

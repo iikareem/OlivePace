@@ -1,4 +1,5 @@
-import { Check, Ellipsis, Flag, Play } from "lucide-react";
+import { Check, Ellipsis, Flag, PinOff, Play } from "lucide-react";
+import { pinForToday } from "./planning";
 import { startFocus } from "../focus/actions";
 import { minute } from "../focus/clock";
 import { currentTime } from "../sync/clock-source";
@@ -105,13 +106,20 @@ export function TaskRows({
               parent && nameOf(parent, locale),
               task.minutes > 0 && task.minutes + t(" min", " د"),
               actual > 0 && actual + t(" min focused", " د تركيز"),
-              (options || task.date < day) && task.date,
+              (options || task.date < day || (today && task.pinnedOn === day)) && task.date,
               task.dueTime,
             ]
               .filter(Boolean)
               .join(" · ")}
           </span>
         </button>
+        {today && task.pinnedOn === day && (
+          <button className="icon-button pin-action" aria-label={t("Unpin ", "شيل التثبيت عن ") + title}
+            title={t("Unpin from Today", "شيل التثبيت من النهارده")}
+            onClick={() => update({ tasks: pinForToday(data.tasks, [task.id], null) })}>
+            <PinOff size={16} />
+          </button>
+        )}
         {archived ? (
           category?.status === "archived" ? (
             <small>{t("Restore category first", "رجّع التصنيف الأول")}</small>

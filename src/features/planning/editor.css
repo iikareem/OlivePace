@@ -1,0 +1,293 @@
+/* Keep the title and actions reachable while long forms scroll independently. */
+.op-dialog.editor-dialog {
+  --gutter: 24px;
+  width: min(94vw, 524px);
+  max-width: 100%;
+  max-height: none;
+  overflow: clip;
+  box-shadow: 0 24px 96px var(--menu-shadow);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+.op-dialog.editor-dialog::backdrop {
+  backdrop-filter: blur(3px);
+}
+body:has(.editor-dialog[open]) {
+  overflow: hidden;
+}
+.editor-dialog .op-dialog-body {
+  display: flex;
+  flex-direction: column;
+  max-height: min(92dvh, 860px);
+  overflow: clip;
+  padding: 0;
+}
+.editor-dialog .op-dialog-body > .op-row {
+  flex: none;
+  padding: 16px var(--gutter) 10px;
+}
+.editor-dialog h2, .editor-footer, .extra-fields > summary, .quick-dates, .editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.editor-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background-color: var(--color-selected);
+  color: var(--color-primary);
+}
+.editor-dialog .editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  min-height: 0;
+}
+.editor-body, .extra-body, .field-stack {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.editor-body {
+  padding: 8px var(--gutter) 20px;
+  scroll-padding-block: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.editor-body :is(fieldset, label, details, .op-row, .op-picker) {
+  min-width: 0;
+}
+.editor-body :is(label, legend, .field-label) {
+  font-size: .9rem;
+  font-weight: 550;
+}
+.editor-body input::placeholder {
+  color: var(--color-secondary);
+}
+.editor-body label :is(input, small) {
+  font-weight: 400;
+}
+.editor-body legend {
+  padding-bottom: 6px;
+}
+.editor-body label:first-child > input[name=title] {
+  font-size: 1.08rem;
+  padding-block: 12px;
+}
+.editor-body .field-stack {
+  gap: 7px;
+}
+.editor-body p, .editor-body small {
+  overflow-wrap: anywhere;
+}
+.editor-body [role=alert] {
+  color: var(--color-danger);
+  font-size: .92rem;
+}
+.editor-dialog .editor-footer {
+  flex-wrap: wrap;
+  flex: none;
+  padding: 14px var(--gutter) max(14px, env(safe-area-inset-bottom));
+  border-block-start: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+.editor-footer .cancel-action {
+  margin-inline-start: auto;
+  color: var(--color-secondary);
+  padding-inline: 12px;
+}
+.editor-footer .danger {
+  padding-inline: 4px;
+}
+.editor-segments {
+  border-radius: 13px;
+  background: var(--color-canvas);
+  padding: 4px;
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.workspace .editor-segments button {
+  flex: 1 1 auto;
+  padding: 4px 9px;
+  gap: 6px;
+  min-width: 44px;
+  color: var(--color-secondary);
+  font-weight: 540;
+  font-size: .89rem;
+  border-radius: 10px;
+}
+.editor-segments button:hover, .quick-dates button:hover, .extra-fields summary:hover {
+  background: var(--color-tint);
+}
+.workspace .editor-segments button[aria-pressed=true] {
+  color: var(--color-primary);
+  background: var(--color-surface);
+  box-shadow: 0 1px 4px var(--tab-shadow), inset 0 0 0 1px var(--color-primary);
+  font-weight: 640;
+}
+.quick-dates {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.workspace .quick-dates button {
+  flex: 1 1 auto;
+  padding: 6px 10px;
+  font-size: .9rem;
+  color: var(--color-secondary);
+  border: 1px solid var(--color-line);
+}
+.workspace .quick-dates button[aria-pressed=true] {
+  color: var(--color-primary);
+  background: var(--color-selected);
+  border-color: var(--color-primary);
+  font-weight: 600;
+}
+.extra-fields {
+  border-top: 1px solid var(--edge);
+  padding-top: 4px;
+}
+.extra-fields + .extra-fields {
+  margin-top: -12px;
+}
+.workspace .extra-fields > summary {
+  font-size: .92rem;
+  font-weight: 560;
+  list-style: none;
+  padding-inline: 4px;
+  min-height: 44px;
+  border-radius: 9px;
+}
+.extra-fields > summary::-webkit-details-marker {
+  display: none;
+}
+.extra-fields > summary span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.extra-fields > summary small {
+  max-width: 47%;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+.extra-fields[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.extra-body {
+  padding-block: 8px;
+}
+.editor-body .inline-check {
+  border-radius: 9px;
+  padding-inline: 5px;
+}
+.editor-body .inline-check:has(input:checked) {
+  color: var(--color-primary);
+  background: var(--color-selected);
+}
+.editor-body .inline-check input {
+  height: 18px;
+  width: 18px;
+  flex: none;
+}
+.editor-body > .choice-search, .link-picker > .choice-search {
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  max-height: min(360px, 48dvh);
+  min-height: min(150px, 45dvh);
+}
+.editor-hint, .duration-preview {
+  font-size: .88rem;
+  display: flex;
+  align-items: center;
+  padding: 10px 13px;
+  gap: 9px;
+  color: var(--color-secondary);
+  background: var(--color-tint);
+  border-radius: 12px;
+}
+.duration-preview {
+  color: var(--color-primary);
+  background: var(--color-selected);
+  font-weight: 560;
+}
+.editor-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.today-heading, .editor-actions {
+  flex-wrap: wrap;
+}
+.today-heading {
+  gap: 6px;
+}
+.today-heading .editor-actions {
+  gap: 5px;
+}
+.workspace .editor-actions .add-task {
+  background-color: var(--color-selected);
+  color: var(--color-primary);
+  padding-inline: 12px;
+  gap: 5px;
+}
+.editor-actions .add-task:hover {
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+.task-line .pin-action {
+  color: var(--color-primary);
+}
+@media (max-width: 600px) {
+  .op-dialog.editor-dialog {
+    --gutter: 18px;
+    margin: auto 0 0;
+    width: 100%;
+    border-radius: 22px 22px 0 0;
+    border: none;
+  }
+  .editor-dialog .op-dialog-body {
+    max-height: calc(100dvh - 12px);
+  }
+  .editor-dialog .op-dialog-body > .op-row {
+    padding-block: 10px 5px;
+  }
+  .editor-footer .op-primary {
+    padding-inline: 13px;
+  }
+  .editor-footer .cancel-action {
+    padding-inline: 5px;
+  }
+  .editor-dialog .editor-footer {
+    gap: 6px;
+  }
+  .editor-footer .danger:has(+ .cancel-action) {
+    font-size: .85rem;
+  }
+}
+@media (max-width: 420px) {
+  .op-dialog.editor-dialog {
+    --gutter: 14px;
+  }
+  .quick-dates {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .editor-body .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editor-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .workspace .editor-actions .text-action {
+    gap: 5px;
+    padding-inline: 6px;
+  }
+}

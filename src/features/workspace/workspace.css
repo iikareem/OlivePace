@@ -326,19 +326,6 @@
   box-shadow: 0 1px 4px var(--tab-shadow);
   font-weight: 620;
 }
-.task-picker {
-  align-self: center;
-  max-width: 100%;
-  min-height: 44px;
-  padding: 0 8px;
-  text-align: center;
-  text-overflow: ellipsis;
-  font-size: 1.04rem;
-  font-weight: 550;
-}
-.task-picker option {
-  background: var(--color-surface);
-}
 .dial {
   position: relative;
   display: flex;

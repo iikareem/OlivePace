@@ -65,7 +65,7 @@ export function habitPeriod(habit: Habit, day: string, locale: Locale) {
   // Changing a rule truncates its date range, never its original bonus threshold.
   const target = Math.min(rule.target, slots(weekday(first), length, rule.days));
   return {
-    period, target, requested: rule.target,
+    period, target, requested: rule.target, every: rule.every,
     first: start > first && day >= start ? start : first,
     until: end && end < until ? end : until,
   };

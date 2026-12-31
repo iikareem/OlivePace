@@ -200,6 +200,10 @@ export function habitDone(data: Data, habit: Habit, day: string) {
   );
 }
 
+export function habitDates(entries: Entry[], habit: Habit) {
+  return new Set([...habit.checks, ...entries.filter(e => e.habitIds?.includes(habit.id)).map(e => e.day)]);
+}
+
 export function goalTasks(data: Data, goal: Goal) {
   const categories = new Set(goal.categoryIds);
   return data.tasks.filter(task => {

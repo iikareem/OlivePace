@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { History } from "../focus/history";
 import { minute } from "../focus/clock";
-import { localDay, nameOf, shiftDay, type Screen } from "../workspace/model";
+import { habitDates, localDay, nameOf, shiftDay, type Screen } from "../workspace/model";
 import { GoalsList } from "../workspace/today";
 import { ranges, reportPeriod, reportWindow, summarize, type ReportRange, type Window } from "./metrics";
 import { Explorer, ReportControls } from "./explorer";
@@ -321,12 +321,7 @@ function Trends({ screen, period, metrics, review, selected }: TrendsProps) {
                 <div className="list-line" key={h.id}>
                   <span className="item-copy">{nameOf(h, locale)}</span>
                   {
-                    new Set(
-                      [
-                        ...h.checks,
-                        ...data.history.filter((e) => e.habitIds?.includes(h.id)).map((e) => e.day),
-                      ].filter((d) => d >= first && d < until),
-                    ).size
+                    [...habitDates(data.history, h)].filter(d => d >= first && d < until).length
                   }{" "}
                   {t("days", "أيام")}
                 </div>

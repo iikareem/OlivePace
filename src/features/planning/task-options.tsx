@@ -5,7 +5,7 @@ import { currentTime } from "../sync/clock-source";
 import { equivalent } from "../workspace/changes";
 import { localDay, nameOf, newTask, type Data, type Screen, type Task } from "../workspace/model";
 import { assignCategory, duplicateTask, moveTasks, reorderTasks, taskState } from "./categories";
-import { CategoryOptions } from "./category-controls";
+import { CategoryPicker } from "./category-controls";
 
 export function TaskOptions({
   screen,
@@ -110,16 +110,8 @@ export function TaskOptions({
               );
             })}
           </div>
-          <label>
-            {t("Move to category", "انقل لتصنيف")}
-            <select
-              name="taskDestination"
-              value={destination}
-              onChange={(e) => setDestination(e.target.value)}
-            >
-              <CategoryOptions screen={screen} />
-            </select>
-          </label>
+          <CategoryPicker screen={screen} name="taskDestination" showLabel label={t("Move to category", "انقل لتصنيف")}
+            value={destination} change={setDestination} />
           <button
             className="op-primary"
             disabled={

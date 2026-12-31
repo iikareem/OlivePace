@@ -1,286 +1,125 @@
-import { useDraft } from "../workspace/use-draft";
 import { useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Target, Trash2 } from "lucide-react";
-import { Dialog } from "@/components/ui/dialog";
-import {
-  goalProgress,
-  habitDone,
-  localDay,
-  nameOf,
-  shiftDay,
-  type Goal,
-  type Habit,
-  type Screen,
-} from "../workspace/model";
-import { linkTasks, scheduled, weekFor } from "./progress";
+import { Check, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Target } from "lucide-react";
+import { goalProgress, goalTasks, habitDates, habitDone, localDay, nameOf, shiftDay,
+  type Goal, type Habit, type Screen } from "../workspace/model";
+import { habitPeriod, scheduled, weekFor } from "./progress";
+import { HabitForm } from "./habit-editor";
+import { GoalForm } from "./goal-editor";
+import "./trackers.css";
 
-function Links({ screen, id, kind }: { screen: Screen; id: string; kind: "habits" | "goals" }) {
-  const { t, locale, data } = screen;
+function HabitCard({ screen, habit, edit, change }: {
+  screen: Screen;
+  habit: Habit;
+  edit: () => void;
+  change: (value: Habit) => void;
+}) {
+  const { t, locale, data, now } = screen;
+  const day = localDay(now);
+  const [browsing, setBrowsing] = useState<string>();
+  const reference = browsing && browsing >= habit.since && browsing <= day ? browsing : day;
+  const weekLocale = data.weekLocale ?? locale;
+  const { first, until, period, target, requested, every } = habitPeriod(habit, reference, weekLocale);
+  const completed = habitDates(data.history, habit);
+  const count = [...completed].filter(d => d >= first && d < until).length;
+  const rest = habit.rest.includes(day);
+  const dateLabel = (date: string) => new Date(date + "T12:00").toLocaleDateString(locale, {
+    month: "short", day: "numeric", year: date.slice(0, 4) === day.slice(0, 4) ? undefined : "numeric",
+  });
+  const label = period === "week" ? t("Weekly", "أسبوعي") : period === "month" ? t("Monthly", "شهري") :
+    t("Every ", "كل ") + every!.toLocaleString(locale) + t(" days", " أيام");
+  // Page through long custom intervals without rendering thousands of day controls.
+  const long = period === "custom" && every! > 35;
+  const page = long ? Math.floor((Date.parse(reference) - Date.parse(first)) / (28 * 86_400_000)) : 0;
+  const from = shiftDay(first, page * 28);
+  const pageEnd = long ? shiftDay(from, 28) : until;
+  const to = until < pageEnd ? until : pageEnd;
+  const dates: string[] = [];
+  for (let d = from; d < to; d = shiftDay(d, 1)) dates.push(d);
+  const offset = weekFor(from, weekLocale).indexOf(from);
+  const previous = shiftDay(from, -1);
+  const remaining = Math.max(0, target - count);
   return (
-    <fieldset>
-      <legend>{t("Linked tasks", "المهام المرتبطة")}</legend>
-      {data.tasks
-        .filter((i) => !i.archived)
-        .map((task) => (
-          <label className="inline-check" key={task.id}>
-            <input type="checkbox" value={task.id} name="links" defaultChecked={task[kind]?.includes(id)} />
-            {nameOf(task, locale)}
-          </label>
-        ))}
-    </fieldset>
-  );
-}
-
-function HabitForm({ screen, item, close }: { screen: Screen; item: Habit; close: () => void }) {
-  const { data, update, locale, t } = screen;
-  const [error, setError] = useState(false);
-  const [confirmArchive, setConfirmArchive] = useState(false);
-  const { existing, merge, canRemove, conflict } = useDraft(item, data.habits, t);
-  const [openedTasks] = useState(data.tasks);
-  return (
-    <Dialog
-      title={existing ? t("Edit habit", "عدّل العادة") : t("Add habit", "ضيف عادة")}
-      close={close}
-      closeLabel={t("Close", "اقفل")}
-    >
-      <form
-        className="op-form"
-        onChange={() => setConfirmArchive(false)}
-        onSubmit={(e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          const title = String(f.get("title")).trim();
-          const days = f.getAll("days").map(Number);
-          const target = Number(f.get("target"));
-          if (!title || !days.length || target > days.length) return setError(true);
-          const habit = merge({
-            ...item,
-            ...(title !== nameOf(item, locale) ? { title, ar: undefined } : {}),
-            days,
-            target,
-          });
-          if (!habit) return;
-          update({
-            habits: existing
-              ? data.habits.map((h) => (h.id === item.id ? habit : h))
-              : [...data.habits, habit],
-            tasks: linkTasks(data.tasks, "habits", item.id, f.getAll("links"), openedTasks),
-          });
-          close();
-        }}
-      >
-        <label>
-          {t("Habit name", "اسم العادة")}
-          <input name="title" maxLength={120} required defaultValue={nameOf(item, locale)} />
-        </label>
-        <label>
-          {t("Days per week", "أيام في الأسبوع")}
-          <input type="number" required min={1} max={7} name="target" defaultValue={item.target} />
-        </label>
-        <fieldset>
-          <legend>{t("Scheduled days", "الأيام المحددة")}</legend>
-          <div className="form-grid">
-            {weekFor(item.since, locale).map((date) => {
-              const d = new Date(date + "T12:00");
-              return (
-                <label className="inline-check" key={date}>
-                  <input
-                    name="days"
-                    defaultChecked={item.days.includes(d.getDay())}
-                    type="checkbox"
-                    value={d.getDay()}
-                  />
-                  {d.toLocaleDateString(locale, { weekday: "long" })}
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
-        <Links screen={screen} id={item.id} kind="habits" />
-        {conflict}
-        {error && (
-          <p role="alert">
-            {t(
-              "Enter a name and select enough days to meet your target.",
-              "اكتب اسم واختار أيام كفاية للهدف.",
-            )}
-          </p>
-        )}
-        {confirmArchive && (
-          <p className="subtle" role="status">
-            {t(
-              "This pauses new check-ins. Your history and task links stay available when you restore the habit.",
-              "هنوقّف التسجيلات الجديدة. السجل والمهام المرتبطة هيفضلوا موجودين لما ترجّع العادة.",
-            )}
-          </p>
-        )}
-        <div className="op-actions">
-          <button className="op-primary">{t("Save habit", "احفظ العادة")}</button>
-          {existing && (
-            <button
-              type="button"
-              className="text-action danger"
-              onClick={() => {
-                if (!confirmArchive) return setConfirmArchive(true);
-                if (!canRemove()) return;
-                update({
-                  habits: data.habits.map((h) => (h.id === item.id ? { ...h, archived: true } : h)),
-                });
-                close();
-              }}
-            >
-              {confirmArchive ? t("Confirm archive", "أكّد الأرشفة") : t("Archive", "أرشفة")}
+    <section className="op-panel habit-card">
+      <div className="op-row justify-between">
+        <h2>{nameOf(habit, locale)}</h2>
+        <button className="icon-button" onClick={edit} aria-label={t("Edit habit", "عدّل العادة")}>
+          <Pencil size={17} />
+        </button>
+      </div>
+      <div className="op-actions justify-between habit-summary">
+        <span>{label} · <bdi>{count.toLocaleString(locale)} / {target.toLocaleString(locale)}</bdi></span>
+        <small>{!target ? t("No scheduled days", "مفيش أيام محددة") : remaining ?
+          remaining.toLocaleString(locale) + t(" left", " فاضل") : t("Target reached", "وصلت للهدف")}</small>
+      </div>
+      {!!target && <progress value={Math.min(count, target)} max={target} aria-label={nameOf(habit, locale)} />}
+      {target < requested && <small>{t("Adjusted for scheduled days", "حسب الأيام المحددة")}</small>}
+      {long && <p className="meta"><bdi>{dateLabel(first)} – {dateLabel(shiftDay(until, -1))}</bdi></p>}
+      <div className="op-row justify-between period-nav">
+        <button className="icon-button" disabled={previous < habit.since}
+          onClick={() => setBrowsing(previous)} aria-label={t("Earlier dates", "أيام قبل كده")}>
+          <ChevronLeft size={18} className="rtl:rotate-180" />
+        </button>
+        <bdi>{dateLabel(from)} – {dateLabel(shiftDay(to, -1))}</bdi>
+        <button className="icon-button" disabled={to > day}
+          onClick={() => setBrowsing(to)} aria-label={t("Later dates", "أيام بعد كده")}>
+          <ChevronRight size={18} className="rtl:rotate-180" />
+        </button>
+      </div>
+      <div className="week-strip habit-week">
+        {dates.map((date, index) => {
+          const done = completed.has(date);
+          const linked = data.history.some(i => i.day === date && i.habitIds?.includes(habit.id));
+          const manual = habit.checks.includes(date);
+          const canCheck = scheduled(habit, date);
+          const d = new Date(date + "T12:00");
+          const title = linked ? manual ?
+            t("Focus and manual check-in. Remove manual check-in.", "تركيز وتسجيل يدوي. شيل التسجيل اليدوي.") :
+            t("From focus. Add manual check-in.", "من التركيز. ضيف تسجيل يدوي.") :
+            !canCheck ? t("Rest day", "يوم راحة") : "";
+          return (
+            <button key={date} type="button" title={title || dateLabel(date)}
+              aria-pressed={done} aria-current={date === day ? "date" : undefined}
+              aria-label={d.toLocaleDateString(locale, { dateStyle: "full" }) + (title ? ", " + title : "")}
+              disabled={date > day || (!canCheck && !done)}
+              style={index === 0 ? { gridColumnStart: offset + 1 } : undefined}
+              onClick={() => change({ ...habit, checks: manual ?
+                habit.checks.filter(i => i !== date) : [...habit.checks, date] })}>
+              <small>{d.toLocaleDateString(locale, { weekday: "narrow" })}</small>
+              {done ? <Check size={17} /> : canCheck ? d.toLocaleDateString(locale, { day: "numeric" }) : <Minus size={16} />}
             </button>
-          )}
-        </div>
-      </form>
-    </Dialog>
+          );
+        })}
+      </div>
+      {day >= from && day < to ? (
+        <button className="text-action" disabled={habitDone(data, habit, day)}
+          onClick={() => change({ ...habit, rest: rest ? habit.rest.filter(i => i !== day) : [...habit.rest, day] })}>
+          {rest ? t("Undo rest day", "إلغاء الراحة") : t("Rest today", "راحة النهارده")}
+        </button>
+      ) : (
+        <button className="text-action" onClick={() => setBrowsing(undefined)}>{t("Back to today", "ارجع للنهارده")}</button>
+      )}
+    </section>
   );
 }
 
 export function Habits({ screen }: { screen: Screen }) {
   const { t, data, update, locale, now } = screen;
-  const day = localDay(now);
-  const [offset, setOffset] = useState(0);
-  const week = weekFor(shiftDay(day, offset), data.weekLocale ?? locale);
   const [edit, setEdit] = useState<Habit | null>(null);
   const archived = data.habits.filter(h => h.archived);
-  const dateLabel = (date: string) =>
-    new Date(date + "T12:00").toLocaleDateString(locale, { month: "short", day: "numeric" });
   const change = (habit: Habit) =>
-    update({ habits: data.habits.map((item) => (item.id === habit.id ? habit : item)) });
+    update({ habits: data.habits.map(item => item.id === habit.id ? habit : item) });
   return (
     <div className="op-stack">
-      <div className="op-actions justify-between">
-        <div className="op-row">
-          <button
-            className="icon-button"
-            aria-label={t("Previous week", "الأسبوع اللي فات")}
-            onClick={() => setOffset(offset - 7)}
-          >
-            <ChevronLeft className="rtl:rotate-180" />
-          </button>
-          <bdi>
-            {dateLabel(week[0]!)} – {dateLabel(week[6]!)}
-          </bdi>
-          <button
-            disabled={offset === 0}
-            className="icon-button"
-            aria-label={t("Next week", "الأسبوع الجاي")}
-            onClick={() => setOffset(offset + 7)}
-          >
-            <ChevronRight className="rtl:rotate-180" />
-          </button>
-        </div>
-        <button
-          className="op-primary"
-          onClick={() =>
-            setEdit({
-              id: crypto.randomUUID(),
-              title: "",
-              since: day,
-              checks: [],
-              target: 7,
-              rest: [],
-              days: [0, 1, 2, 3, 4, 5, 6],
-            })
-          }
-        >
-          <Plus size={18} />
-          {t("Add habit", "ضيف عادة")}
+      <div className="op-actions justify-end">
+        <button className="op-primary add-habit" onClick={() => setEdit({
+          id: crypto.randomUUID(), title: "", since: localDay(now), checks: [], target: 7, rest: [], days: [0,1,2,3,4,5,6],
+        })}>
+          <Plus size={18} />{t("Add habit", "ضيف عادة")}
         </button>
       </div>
       <div className="tracker-grid">
-        {data.habits
-          .filter((h) => !h.archived)
-          .map((habit) => {
-            const count = week.filter((d) => habitDone(data, habit, d)).length;
-            const rest = habit.rest.includes(day);
-            return (
-              <section className="op-panel" key={habit.id}>
-                <div className="op-row justify-between">
-                  <h2>{nameOf(habit, locale)}</h2>
-                  <button
-                    className="icon-button"
-                    onClick={() => setEdit(habit)}
-                    aria-label={t("Edit habit", "عدّل العادة")}
-                  >
-                    <Pencil size={17} />
-                  </button>
-                </div>
-                <p className="subtle">
-                  {count} / {habit.target} {t("days this week", "أيام في الأسبوع")}
-                </p>
-                <div className="week-strip habit-week">
-                  {week.map((date) => {
-                    const done = habitDone(data, habit, date);
-                    const linked = data.history.some(
-                      (i) => i.day === date && i.habitIds?.includes(habit.id),
-                    );
-                    const manual = habit.checks.includes(date);
-                    const canCheck = scheduled(habit, date);
-                    const d = new Date(date + "T12:00");
-                    const weekday = d.toLocaleDateString(locale, { weekday: "narrow" });
-                    const number = d.toLocaleDateString(locale, { day: "numeric" });
-                    const month = d.toLocaleDateString(locale, { month: "long", year: "numeric" });
-                    const title = linked
-                      ? manual
-                        ? t(
-                            "Focus and manual check-in. Remove manual check-in.",
-                            "تركيز وتسجيل يدوي. شيل التسجيل اليدوي.",
-                          )
-                        : t("From focus. Add manual check-in.", "من التركيز. ضيف تسجيل يدوي.")
-                      : !canCheck
-                        ? t("Rest day", "يوم راحة")
-                        : dateLabel(date);
-                    return (
-                      <button
-                        key={date}
-                        title={title}
-                        aria-pressed={done}
-                        disabled={date > day || (!canCheck && !done)}
-                        onClick={() =>
-                          change({
-                            ...habit,
-                            checks: manual
-                              ? habit.checks.filter((i) => i !== date)
-                              : [...habit.checks, date],
-                          })
-                        }
-                      >
-                        <small>{weekday} </small>
-                        {done ? (
-                          <Check size={18} />
-                        ) : canCheck ? (
-                          number
-                        ) : (
-                          <Minus size={16} />
-                        )}
-                        <span className="sr-only">
-                          {done || !canCheck ? number : ""} {month}
-                          {linked || !canCheck ? ", " + title : ""}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                {offset === 0 && (
-                  <button
-                    className="text-action"
-                    disabled={habitDone(data, habit, day)}
-                    onClick={() =>
-                      change({
-                        ...habit,
-                        rest: rest ? habit.rest.filter((i) => i !== day) : [...habit.rest, day],
-                      })
-                    }
-                  >
-                    {rest ? t("Undo rest day", "إلغاء الراحة") : t("Rest today", "راحة النهارده")}
-                  </button>
-                )}
-              </section>
-            );
-          })}
+        {data.habits.filter(h => !h.archived).map(habit =>
+          <HabitCard key={habit.id} screen={screen} habit={habit} edit={() => setEdit(habit)} change={change} />)}
       </div>
       {!!archived.length && (
         <details className="op-panel archived-habits">
@@ -304,86 +143,6 @@ export function Habits({ screen }: { screen: Screen }) {
   );
 }
 
-function GoalForm({ screen, item, close }: { screen: Screen; item: Goal; close: () => void }) {
-  const { data, update, t, locale } = screen;
-  const { existing, merge, conflict } = useDraft(item, data.goals, t);
-  const [openedTasks] = useState(data.tasks);
-  const [milestones, setMilestones] = useState(item.milestones);
-  return (
-    <Dialog
-      title={existing ? t("Edit goal", "عدّل الهدف") : t("Add goal", "ضيف هدف")}
-      close={close}
-      closeLabel={t("Close", "اقفل")}
-    >
-      <form
-        className="op-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          const title = String(f.get("title")).trim();
-          if (!title) return;
-          const next = merge({
-            ...item,
-            ...(title !== nameOf(item, locale) ? { title, ar: undefined } : {}),
-            due: String(f.get("due")),
-            milestones: milestones.filter((m) => m.title.trim()),
-          });
-          if (!next) return;
-          update({
-            goals: existing ? data.goals.map((g) => (g.id === item.id ? next : g)) : [...data.goals, next],
-            tasks: linkTasks(data.tasks, "goals", item.id, f.getAll("links"), openedTasks),
-          });
-          close();
-        }}
-      >
-        <label>
-          {t("Goal name", "اسم الهدف")}
-          <input maxLength={140} required name="title" defaultValue={nameOf(item, locale)} />
-        </label>
-        <label>
-          {t("Target date", "تاريخ الهدف")}
-          <input name="due" type="date" min="1900-01-01" max="9998-12-31" defaultValue={item.due} />
-        </label>
-        {milestones.map((m) => (
-          <div className="op-row" key={m.id}>
-            <input
-              aria-label={t("Milestone", "مرحلة")}
-              maxLength={120}
-              required
-              value={m.title}
-              onChange={(e) =>
-                setMilestones(
-                  milestones.map((other) => (other === m ? { ...m, title: e.target.value } : other)),
-                )
-              }
-            />
-            <button
-              className="icon-button"
-              type="button"
-              aria-label={t("Remove milestone", "امسح المرحلة")}
-              onClick={() => setMilestones(milestones.filter((other) => other !== m))}
-            >
-              <Trash2 size={16} />
-            </button>
-          </div>
-        ))}
-        <button
-          className="op-secondary"
-          type="button"
-          onClick={() =>
-            setMilestones([...milestones, { id: crypto.randomUUID(), title: "", done: false }])
-          }
-        >
-          <Plus size={17} />
-          {t("Add milestone", "ضيف مرحلة")}
-        </button>
-        <Links screen={screen} id={item.id} kind="goals" />
-        {conflict}
-        <button className="op-primary">{t("Save goal", "احفظ الهدف")}</button>
-      </form>
-    </Dialog>
-  );
-}
 
 export function Goals({ screen }: { screen: Screen }) {
   const { data, update, t, locale } = screen;
@@ -394,7 +153,7 @@ export function Goals({ screen }: { screen: Screen }) {
     <div className="op-stack">
       <div className="op-actions justify-end">
         <button
-          className="op-primary"
+          className="op-primary add-goal"
           onClick={() =>
             setEdit({ id: crypto.randomUUID(), title: "", due: "", done: false, milestones: [] })
           }
@@ -406,7 +165,7 @@ export function Goals({ screen }: { screen: Screen }) {
       <div className="tracker-grid">
         {data.goals.map((goal) => {
           const progress = goalProgress(data, goal);
-          const linked = data.tasks.filter((i) => (!i.archived || i.done) && i.goals?.includes(goal.id));
+          const linked = goalTasks(data, goal);
           return (
             <section className="op-panel" key={goal.id}>
               <div className="op-row justify-between">

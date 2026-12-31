@@ -1,0 +1,165 @@
+.op-form .count-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-weight: 550;
+}
+.editor-body .count-row input[type=number] {
+  width: 78px;
+  text-align: center;
+}
+.number-stepper {
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  border: 1px solid var(--color-line);
+  background: var(--color-canvas);
+}
+.workspace .number-stepper button {
+  color: var(--color-primary);
+  width: 44px;
+  flex: none;
+}
+.number-stepper button:hover:not(:disabled) {
+  background: var(--color-selected);
+}
+.workspace .number-stepper input[type=number] {
+  font-weight: 650;
+  width: 55px;
+  appearance: textfield;
+  padding: 4px;
+  border: none;
+  color: var(--color-ink);
+  background: transparent;
+}
+.number-stepper input::-webkit-inner-spin-button,
+.number-stepper input::-webkit-outer-spin-button {
+  appearance: none;
+}
+.day-controls {
+  margin-block-start: -9px;
+}
+.weekday-pills, .selection-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.weekday-pills button {
+  flex: 1 0 44px;
+  border: 1px solid var(--color-line);
+  color: var(--color-secondary);
+  font-size: .83rem;
+  font-weight: 550;
+  padding: 4px;
+}
+.weekday-pills button[aria-pressed=true] {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+  background: var(--color-selected);
+}
+.weekday-pills button:hover {
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+.link-picker {
+  border-top: 1px solid var(--color-line);
+  padding-top: 6px;
+}
+.workspace .links-toggle {
+  color: var(--color-primary);
+  font-size: .94rem;
+  font-weight: 600;
+  justify-content: start;
+  text-align: start;
+  padding-inline: 5px;
+}
+.links-toggle:hover {
+  background: var(--color-tint);
+}
+.links-toggle > svg:last-child {
+  margin-inline-start: auto;
+}
+.links-toggle[aria-expanded="true"] > svg:last-child {
+  transform: rotate(180deg);
+}
+.workspace .selection-chip {
+  max-width: 100%;
+  min-width: 0;
+  background: var(--color-selected);
+  color: var(--color-primary);
+  border-radius: 14px;
+  font-size: .9rem;
+  font-weight: 550;
+  padding: 6px 10px;
+  gap: 7px;
+}
+.selection-chip:hover {
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+.selection-chip bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.selection-chips + .editor-segments {
+  margin-top: 8px;
+}
+.workspace .add-milestone {
+  justify-self: start;
+}
+.milestone-index {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--color-primary);
+  background: var(--color-selected);
+  font-size: .85rem;
+  font-weight: 600;
+}
+.habit-card {
+  container-type: inline-size;
+}
+.habit-summary {
+  margin-bottom: 10px;
+  font-size: .92rem;
+  font-weight: 540;
+}
+.period-nav {
+  font-size: .9rem;
+  margin-top: 8px;
+}
+.habit-card .habit-week {
+  margin-block: 6px;
+  row-gap: 5px;
+}
+.habit-card .habit-week button {
+  min-height: 54px;
+  padding: 4px 0;
+}
+.habit-week button[aria-current] {
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+@container (max-width: 325px) {
+  .habit-card .habit-week {
+    column-gap: 1px;
+    margin-inline: -6px;
+  }
+}
+@container (max-width: 301px) {
+  .habit-card .habit-week {
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
+    margin-inline: 0;
+    column-gap: 4px;
+  }
+  .habit-card .habit-week button:first-child {
+    grid-column-start: auto !important;
+  }
+}
+@media (max-width: 480px) {
+  .weekday-pills button {
+    flex: 1 0 21%;
+  }
+}

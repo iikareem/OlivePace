@@ -3,10 +3,10 @@ import { type CSSProperties, useState } from "react";
 import { Check, Coffee, Pause, PictureInPicture2, Play, Plus, SlidersHorizontal } from "lucide-react";
 import { Companion } from "../garden/garden";
 import { ProfileEditor } from "./profile";
-import { categoryLabel } from "../planning/category-controls";
-import { tasksByCategory } from "../planning/categories";
+import { Picker } from "@/components/ui/picker";
+import { taskChoices } from "../planning/choices";
 import { Dialog } from "@/components/ui/dialog";
-import { nameOf, timeOf, type Screen } from "../workspace/model";
+import { timeOf, type Screen } from "../workspace/model";
 import { changeTarget, digits, minute, pauseClock, readClock, resumeClock } from "./clock";
 import { extend, finishFocus, overtime, startFocus, takeSuggestion } from "./actions";
 
@@ -31,7 +31,7 @@ export function Timer({ screen, large = false }: { screen: Screen; large?: boole
     stopwatch: t("Stopwatch", "ساعة إيقاف"),
     flowtime: t("Flowtime", "تدفّق"),
   };
-  const active = tasksByCategory(data.tasks.filter((task) => task.id === selected || (!task.archived && !task.done)));
+  const active = data.tasks.filter(task => task.id === selected || (!task.archived && !task.done));
   const start = () => {
     const at = currentTime();
     if (!clock) update(startFocus(data, selected, at));
@@ -104,23 +104,18 @@ export function Timer({ screen, large = false }: { screen: Screen; large?: boole
         </p>
       )}
       {!rest && (
-        <select
+        <Picker
           className="task-picker"
-          aria-label={t("Current task", "المهمة الحالية")}
+          name="currentTask"
+          label={t("Current task", "المهمة الحالية")}
+          t={t}
           value={selected ?? ""}
-          onChange={(e) => {
-            const id = e.target.value || null;
+          choices={taskChoices(screen, active, t("Focus without a task", "ركّز من غير مهمة"))}
+          choose={value => {
+            const id = value || null;
             update(clock ? startFocus(data, id, currentTime()) : { selected: id });
           }}
-        >
-          <option value="">{t("Focus without a task", "ركّز من غير مهمة")}</option>
-          {[...(data.categories ?? []), undefined].map((category) => {
-            const tasks = active.get(category?.id ?? "");
-            return tasks?.length ? <optgroup key={category?.id ?? ""} label={categoryLabel(t, category)}>
-              {tasks.map((task) => <option key={task.id} value={task.id}>{nameOf(task, locale)}</option>)}
-            </optgroup> : null;
-          })}
-        </select>
+        />
       )}
       <div className="dial" data-style={profile.style}>
         {profile.style === "circular" && (

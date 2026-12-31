@@ -9,9 +9,7 @@
 .task-filters input {
   grid-column: 1 / -1;
 }
-.task-filters select,
-.capture-item select,
-.bulk-move select {
+.task-filters select {
   text-overflow: ellipsis;
 }
 .task-board .op-input,
@@ -25,7 +23,8 @@
   border-radius: 14px;
   margin-block: 8px;
 }
-.bulk-move select {
+.bulk-move .op-picker,
+.capture-item .op-picker {
   flex: 1 1 9rem;
 }
 .task-line .select-task {
@@ -137,9 +136,6 @@
   border-block-start: 1px solid var(--edge);
   padding-block: 10px;
   margin-top: 12px;
-}
-.capture-item .op-input {
-  flex: 1 1 8rem;
 }
 @media (pointer: fine) {
   .task-line[draggable="true"] .item-link,

@@ -1,6 +1,7 @@
 """Check complete user journeys against local sample data. Run one by name if needed."""
 
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -32,12 +33,33 @@ class Workspace:
     def click(self, label):
         self.press(self.xpath(f"//button[normalize-space(.)='{label}']"))
 
+    def pick(self, name, value):
+        self.press(self.css(f"[data-picker='{name}'] .picker-trigger"))
+        self.press(self.css(f".picker-popup [role=option][data-value='{value}']"))
+
+    def choose_option(self, name, query):
+        self.press(self.css(f"[data-picker='{name}'] .picker-trigger"))
+        field = self.css(".picker-popup input")
+        field.send_keys(query, Keys.ENTER)
+        self.wait.until(lambda d: not d.find_elements(By.CSS_SELECTOR, ".picker-popup"))
+
+    def datetime(self, name, value):
+        self.d.execute_script("""
+          const el=arguments[0];
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,arguments[1]);
+          el.dispatchEvent(new Event('input',{bubbles:true}));
+          el.dispatchEvent(new Event('change',{bubbles:true}));
+        """, self.css(f"dialog input[name={name}]"), value)
+
     def state(self, expression):
         return self.d.execute_script(
             "const data=JSON.parse(localStorage.getItem('olivepace:preview:v1'));return " + expression
         )
 
     def go(self, page, mobile=False):
+        # Clicking the current route during startup fires hashchange after the next interaction.
+        if self.d.find_elements(By.CSS_SELECTOR, f"a[aria-current][href='#{page}']"):
+            return
         nav = ".sidebar"
         if mobile:
             nav = ".bottom-bar"
@@ -87,7 +109,7 @@ class Workspace:
         self.go("focus")
         self.click("Log time")
         self.click("Split interval")
-        Select(self.css("dialog fieldset:nth-of-type(2) select")).select_by_index(1)
+        self.pick("historyTask1", self.state("data.tasks[0].id"))
         Select(self.css("dialog select[name=rating]")).select_by_value("4")
         self.click("Save")
         assert self.state("data.history[0].intervals.length===2 && data.history[0].rating===4")
@@ -140,10 +162,12 @@ class Workspace:
         self.go("today")
         self.click("Add task")
         self.css("dialog input[name=title]").send_keys("Write introduction")
-        self.css("dialog input[name=category]").send_keys("Writing")
+        self.choose_option("category", "Writing")
+        self.press(self.css("dialog details.task-links summary"))
         for label in ("Portfolio practice", "Publish work"):
             self.xpath(f"//dialog//label[normalize-space(.)='{label}']/input").click()
-        self.css("dialog input[name=queue]").click()
+        self.press(self.css("dialog details.task-details summary"))
+        self.press(self.css("dialog input[name=queue]"))
         self.click("Save task")
         self.css("button[aria-label='Focus on Write introduction']").click()
         self.click("Finish")
@@ -172,10 +196,9 @@ class Workspace:
         self.go("plan")
         self.click("Add block")
         self.css("dialog input[name=title]").send_keys("Evening review")
-        for name, value in (("from", "2026-06-05T23:45"), ("to", "2026-06-06T00:15")):
-            field = self.css(f"dialog input[name={name}]")
-            # Chromium's native date editor varies by OS locale.
-            self.d.execute_script("arguments[0].value=arguments[1]", field, value)
+        self.click("Custom")
+        self.datetime("from", f"{date.today()}T23:45")
+        self.datetime("to", f"{date.today() + timedelta(days=1)}T00:15")
         self.css("dialog input[name=title]").send_keys(Keys.ENTER)
         self.css("button[aria-label='Next day']").send_keys(Keys.SPACE)
         self.xpath("//button[contains(.,'Evening review')]")

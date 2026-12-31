@@ -18,6 +18,7 @@
     "test:e2e": "python tests/e2e/preview.py",
     "test:workspace": "python tests/e2e/workspace.py",
     "test:categories": "python tests/e2e/categories.py",
+    "test:editors": "python tests/e2e/editors.py",
     "test:layout": "python tests/e2e/layout.py",
     "test:pwa": "python tests/e2e/pwa.py"
   },
