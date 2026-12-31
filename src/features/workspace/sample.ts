@@ -37,6 +37,19 @@ export function sampleData(now: number): Data {
       completed: today,
       goals: ["portfolio"],
     },
+    {
+      ...newTask("Organize the reading list", ""),
+      ar: "رتّب قايمة القراية",
+      minutes: 15,
+      category: "Learning",
+    },
+    {
+      ...newTask("Rehearse the presentation", shiftDay(today, 3)),
+      ar: "اتدرّب على العرض",
+      dueTime: "17:00",
+      minutes: 30,
+      category: "Portfolio",
+    },
   ];
   const everyDay = { days: [0, 1, 2, 3, 4, 5, 6], rest: [], since: shiftDay(today, -7) };
   const finished = now - 15 * minute;

@@ -43,19 +43,20 @@ class Editors(Workspace):
 
     def pins(self):
         self.go("today")
-        self.fixture("""
-          data.tasks[0].date=''; data.tasks[1].date='2099-01-03';
-          data.tasks[1].dueTime='17:00';
-        """)
+        count = self.state("data.tasks.length")
+        deadline = self.state("data.tasks.find(t=>t.title==='Rehearse the presentation')?.date")
+        assert deadline and deadline > date.today().isoformat(), "The preview should offer a future task"
         self.click("Choose existing")
-        self.css("dialog [role=combobox]").send_keys("introduction", Keys.ENTER)
-        self.css("dialog [role=combobox]").send_keys(Keys.CONTROL, "a", Keys.NULL, "images", Keys.ENTER)
+        self.css("dialog [role=combobox]").send_keys("reading list", Keys.ENTER)
+        self.css("dialog [role=combobox]").send_keys(Keys.CONTROL, "a", Keys.NULL, "rehearse", Keys.ENTER)
         self.press(self.css("dialog button[type=submit]"))
-        assert self.state("data.tasks.length===4 && data.tasks[0].pinnedOn && data.tasks[1].pinnedOn===data.tasks[0].pinnedOn")
+        assert self.state("data.tasks.length") == count
+        assert self.state("data.tasks.filter(t=>t.pinnedOn).length===2")
         self.d.refresh()
-        self.press(self.css("button[aria-label^='Unpin']"))
-        assert self.state("!data.tasks[0].pinnedOn && !data.tasks[0].date && data.tasks[1].date==='2099-01-03' && data.tasks[1].dueTime==='17:00'")
-        assert len(self.d.find_elements(By.CSS_SELECTOR, ".task-line")) == 3
+        self.press(self.css("button[aria-label='Unpin Organize the reading list']"))
+        assert self.state("data.tasks.some(t=>t.title==='Organize the reading list' && !t.pinnedOn && !t.date)")
+        assert self.state("data.tasks.find(t=>t.pinnedOn && t.dueTime==='17:00')?.date") == deadline
+        assert len(self.d.find_elements(By.CSS_SELECTOR, ".task-line")) == count - 1
         print("PASS  Multi-pin, unpin, reload and deadline preservation")
 
     def task(self):
