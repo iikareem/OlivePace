@@ -223,21 +223,46 @@ begin
 end;
 $$;
 
--- v3 still has interval category IDs here. v1 and v2 only have labels.
--- Mark the nested call for the duration of the existing category projection
--- so the v1 adapter never transforms an already processed record twice.
+-- Each version projects the record once at its own entry point. Keep the
+-- original v3 -> v2 -> v1 chain private so it never re-enters a legacy
+-- adapter, even when several versions share a connection or transaction.
 alter function olivepace.commit_categories(uuid,bigint,uuid,jsonb,text[]) rename to commit_category_data;
-alter function olivepace.commit_category_data(uuid,bigint,uuid,jsonb,text[]) set olivepace.projected = 'yes';
 alter function public.olive_commit(uuid,bigint,uuid,jsonb,text[]) set schema olivepace;
+alter function public.olive_commit_v2(uuid,bigint,uuid,jsonb,text[]) set schema olivepace;
+
+-- The existing PL/pgSQL bodies qualify their callees by schema. Rebind
+-- just those two calls, retaining the reviewed validation and sync logic.
+-- Abort rather than installing an incomplete chain on a different baseline.
+do $bind$
+declare
+  display_fn text := pg_catalog.pg_get_functiondef(
+    'olivepace.olive_commit_v2(uuid,bigint,uuid,jsonb,text[])'::regprocedure);
+  category_fn text := pg_catalog.pg_get_functiondef(
+    'olivepace.commit_category_data(uuid,bigint,uuid,jsonb,text[])'::regprocedure);
+begin
+  if strpos(display_fn,'public.olive_commit(')=0 or strpos(category_fn,'public.olive_commit_v2(')=0 then
+    raise exception 'Unexpected OlivePace commit functions';
+  end if;
+  execute replace(display_fn,'public.olive_commit(','olivepace.olive_commit(');
+  execute replace(category_fn,'public.olive_commit_v2(','olivepace.olive_commit_v2(');
+end;
+$bind$;
 
 create function public.olive_commit(
   p_owner uuid,p_revision bigint,p_operation uuid,p_record jsonb,p_fields text[] default null
 ) returns jsonb language plpgsql security definer set search_path='' as $$
 begin
-  if current_setting('olivepace.projected',true) is distinct from 'yes' then
-    p_record:=olivepace.legacy_planning_patch(p_owner,p_revision,p_operation,p_record,p_fields,false);
-  end if;
-  return olivepace.olive_commit(p_owner,p_revision,p_operation,p_record,p_fields);
+  return olivepace.olive_commit(p_owner,p_revision,p_operation,
+    olivepace.legacy_planning_patch(p_owner,p_revision,p_operation,p_record,p_fields,false),p_fields);
+end;
+$$;
+
+create function public.olive_commit_v2(
+  p_owner uuid,p_revision bigint,p_operation uuid,p_record jsonb,p_fields text[] default null
+) returns jsonb language plpgsql security definer set search_path='' as $$
+begin
+  return olivepace.olive_commit_v2(p_owner,p_revision,p_operation,
+    olivepace.legacy_planning_patch(p_owner,p_revision,p_operation,p_record,p_fields,false),p_fields);
 end;
 $$;
 
@@ -259,10 +284,12 @@ return olivepace.commit_categories(p_owner,p_revision,p_operation,p_record,p_fie
 
 revoke all on function olivepace.focus_assignments(jsonb,boolean),
   olivepace.legacy_planning_patch(uuid,bigint,uuid,jsonb,text[],boolean),
-  olivepace.olive_commit(uuid,bigint,uuid,jsonb,text[]),olivepace.commit_category_data(uuid,bigint,uuid,jsonb,text[]),
-  public.olive_commit(uuid,bigint,uuid,jsonb,text[]),olivepace.commit_categories(uuid,bigint,uuid,jsonb,text[])
+  olivepace.olive_commit(uuid,bigint,uuid,jsonb,text[]),olivepace.olive_commit_v2(uuid,bigint,uuid,jsonb,text[]),
+  olivepace.commit_category_data(uuid,bigint,uuid,jsonb,text[]),olivepace.commit_categories(uuid,bigint,uuid,jsonb,text[]),
+  public.olive_commit(uuid,bigint,uuid,jsonb,text[]),public.olive_commit_v2(uuid,bigint,uuid,jsonb,text[])
   from public,anon,authenticated;
 grant execute on function public.olive_commit(uuid,bigint,uuid,jsonb,text[]),
+  public.olive_commit_v2(uuid,bigint,uuid,jsonb,text[]),
   olivepace.commit_categories(uuid,bigint,uuid,jsonb,text[]) to authenticated;
 
 create function olivepace.read_planning(p_since bigint,p_owner uuid,p_device uuid,p_alerts boolean)

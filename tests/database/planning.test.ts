@@ -25,7 +25,21 @@ const document: Data = { ...emptyData(), categories: [category, second], tasks: 
 beforeAll(async () => {
   const index = migrationNames.indexOf("20261231083400_planning_editors.sql");
   expect(index).toBeGreaterThan(0);
-  await prepareDatabase(db, migrations.slice(0, index));
+  await prepareDatabase(db, []);
+  // The hosted project owns the app schema without PostgreSQL superuser privileges.
+  // Exercise the actual upgrade under the same restriction, including existing records.
+  await db.exec(`
+    create role planning_owner nologin nosuperuser;
+    do $$ begin
+      execute format('grant create on database %I to planning_owner', current_database());
+    end $$;
+    grant create on schema public to planning_owner;
+    grant usage on schema auth to planning_owner;
+    grant select, insert, delete, references, trigger on auth.users to planning_owner;
+    alter publication supabase_realtime owner to planning_owner;
+    set role planning_owner;
+  `);
+  for (const script of migrations.slice(0, index)) await db.exec(script);
   await db.query("insert into auth.users values ($1,now())", [legacyOwner]);
   await db.query("select set_config('request.jwt.claim.sub',$1,false)", [legacyOwner]);
   const weekly = { id: crypto.randomUUID(), title: "Weekly", days: [3], checks: ["2027-02-03"], rest: [],
@@ -113,6 +127,17 @@ it.each([1,2,3])("credits fresh v%i category sessions once and preserves histori
     for (const table of ["habit_categories", "goal_categories"]) {
       expect((await db.query("select user_id from olivepace." + table + " where user_id=$1", [id])).rows).toEqual([]);
     }
+  }));
+
+it.each([3,4])("does not match an unlinked v%i interval by its old category label", version =>
+  withLegacyAccount(async id => {
+    // A historical label can match a newly created category with an unrelated ID.
+    // Re-entering the public v1 or v2 adapter would incorrectly award habit credit.
+    const session = { id: crypto.randomUUID(), day, mode: "stopwatch" as const, finished: 61000,
+      intervals: [{ from: 1000, to: 61000, taskId: null, category: category.name }], habitIds: [] };
+    const patch = { history: [session], floatingDisplay: "expanded" as const };
+    expect((await write(1, patch, Object.keys(patch), crypto.randomUUID(), version, id)).status).toBe("ok");
+    expect(await read(4, id)).toMatchObject({ history: [{ habitIds: [] }], floatingDisplay: "expanded" });
   }));
 
 it.each([1,2,3])("rejects a v%i change to a projected schedule without losing standard edits", version =>

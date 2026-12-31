@@ -50,6 +50,7 @@ select
   ) and not exists (
     select from (values
       ('olivepace.olive_commit(uuid,bigint,uuid,jsonb,text[])'),
+      ('olivepace.olive_commit_v2(uuid,bigint,uuid,jsonb,text[])'),
       ('olivepace.commit_category_data(uuid,bigint,uuid,jsonb,text[])'),
       ('olivepace.legacy_planning_patch(uuid,bigint,uuid,jsonb,text[],boolean)')
     ) internal(signature)
