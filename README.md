@@ -37,6 +37,12 @@ Already on 0.2.1? Open **Settings → App updates → Check and download**. For 
 
 The packages are unsigned at the operating system level. The updater checks a signed release manifest and verifies the downloaded file before installation. Native upgrade behavior and live desktop-to-web sync still need end-to-end testing.
 
+### OlivePace for Mac
+
+[![The native Mac app on Today, with the running timer, tasks and habits.](desktop/mac/screenshots/today.webp)](desktop/mac)
+
+A separate [Mac app](desktop/mac) uses the same account, data and sync, with its own Mac screens. It adds a menu bar timer and panel, quick adding in plain words, a floating timer, focus backgrounds, and shortcuts that work from any app. There is no download yet. The [Mac README](desktop/mac/README.md) explains how to build it on macOS 14 or later.
+
 ## What you can do
 
 | Area | Capabilities |
