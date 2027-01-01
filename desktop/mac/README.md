@@ -34,7 +34,7 @@ Closing the window leaves the timer running in the menu bar. Choose **Quit Olive
 
 You need a Mac with Apple silicon and macOS 14 or later. The installer has no server inside, so you connect it to your own free Supabase project.
 
-1. Download [OlivePace_0.2.2_aarch64.dmg](https://github.com/iikareem/OlivePace/releases/download/mac-v0.2.2/OlivePace_0.2.2_aarch64.dmg), open it, and drag OlivePace to **Applications**.
+1. Download [the Mac installer](https://github.com/iikareem/OlivePace/releases/download/mac-v0.2.2/OlivePace-0.2.2-mac-arm64.dmg), open it, and drag OlivePace to **Applications**.
 2. Open the app. It is not notarized by Apple, so macOS blocks it the first time. Go to **System Settings → Privacy & Security** and choose **Open Anyway**.
 3. Create a project at [supabase.com](https://supabase.com/dashboard). Use a new, empty one.
 4. In the project, open **SQL Editor**, paste all of [olivepace-database.sql](https://github.com/iikareem/OlivePace/releases/download/mac-v0.2.2/olivepace-database.sql), and run it once. It is every file of [supabase/migrations](../../supabase/migrations) in order.
