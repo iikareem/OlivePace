@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
-import { Mail } from "lucide-react";
+import { Lock, Mail } from "lucide-react";
 import { answerSignedOut } from "@/features/focus/native-timer";
 import { copy } from "@/features/sign-in/copy";
 import { useAuthForm } from "@/features/sign-in/use-auth-form";
@@ -8,11 +8,12 @@ import type { Translate } from "@/features/workspace/model";
 import { applyAppearance, localPreferences } from "@/lib/appearance";
 import type { Locale } from "@/lib/preferences";
 import { macHost } from "./host";
+import { Password } from "./password";
 import { leaveOwnServer, usesOwnServer } from "./server";
 import { Setup } from "./setup";
 import { numerals } from "./text";
 
-function Form({ locale, t, notice }: { locale: Locale; t: Translate; notice?: string }) {
+function Form({ locale, t, notice, onPassword }: { locale: Locale; t: Translate; notice?: string; onPassword: () => void }) {
   const form = useAuthForm(locale);
   const { busy, sent, cooldown } = form;
   const wait = cooldown ? numerals(` (${cooldown})`, locale) : "";
@@ -55,6 +56,7 @@ function Form({ locale, t, notice }: { locale: Locale; t: Translate; notice?: st
             <Image src="/google.png" width={16} height={16} alt="" />
             {busy === "google" ? t("Continue in your browser…", "كمّل في المتصفح…") : copy[locale].google}
           </button>
+          {sent ? null : <button type="button" className="btn also" onClick={onPassword}><Lock />{t("Use a password", "استخدم كلمة سر")}</button>}
         </fieldset>
       </form>
     </>
@@ -80,6 +82,7 @@ export function Entry({ locale, children }: { locale: Locale; children: ReactNod
 export function SignIn({ server, notice }: { server?: boolean; notice?: (t: Translate) => string }) {
   const [prefs, setPrefs] = useState(localPreferences);
   const [own, setOwn] = useState(!!server);
+  const [password, setPassword] = useState(false);
   const { locale } = prefs;
   const t: Translate = (en, ar) => (locale === "en" ? en : ar);
   const other = locale === "en" ? "ar-EG" : "en";
@@ -88,7 +91,8 @@ export function SignIn({ server, notice }: { server?: boolean; notice?: (t: Tran
   useEffect(answerSignedOut, []);
   return (
     <Entry locale={locale}>
-      {own ? <Setup t={t} /> : <Form locale={locale} t={t} notice={notice?.(t)} />}
+      {own ? <Setup t={t} /> : password ? <Password locale={locale} t={t} back={() => setPassword(false)} />
+        : <Form locale={locale} t={t} notice={notice?.(t)} onPassword={() => setPassword(true)} />}
       <div className="row cap ways">
         <button type="button" lang={other} onClick={() => setPrefs({ ...prefs, locale: other })}>{other === "en" ? "English" : "العربية"}</button>
         {own ? null : <button type="button" onClick={() => setOwn(true)}>{t("Use my own server", "استخدم السيرفر بتاعي")}</button>}

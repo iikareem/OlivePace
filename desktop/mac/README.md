@@ -56,7 +56,9 @@ NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_…
 ```
 
-Without them, the app asks for the project on first start. Never use a service-role or secret key here. For Google sign-in, allow `http://127.0.0.1:*/auth/callback/*` as a redirect in Supabase.
+People can sign in with a six-digit code, Google, or an email and password. A new Supabase project mails a link instead of a code, and only to members of its own team, until you set up SMTP and put `{{ .Token }}` in the email templates. Registering with a password works with the link too.
+
+Without the two values, the app asks for the project on first start. Never use a service-role or secret key here. For Google sign-in, allow `http://127.0.0.1:*/auth/callback/*` as a redirect in Supabase.
 
 ### Try it without an account
 
