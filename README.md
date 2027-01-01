@@ -41,7 +41,11 @@ The packages are unsigned at the operating system level. The updater checks a si
 
 [![The native Mac app on Today, with the running timer, tasks and habits.](desktop/mac/screenshots/today.webp)](desktop/mac)
 
-A separate [Mac app](desktop/mac) uses the same account, data and sync, with its own Mac screens. It adds a menu bar timer and panel, quick adding in plain words, a floating timer, focus backgrounds, and shortcuts that work from any app. There is no download yet. The [Mac README](desktop/mac/README.md) explains how to build it on macOS 14 or later.
+A separate [Mac app](desktop/mac) uses the same account, data and sync, with its own Mac screens. It adds a menu bar timer and panel, quick adding in plain words, a floating timer, focus backgrounds, and shortcuts that work from any app. It needs macOS 14 or later.
+
+[Mac installer for Apple silicon](https://github.com/iikareem/OlivePace/releases/download/mac-v0.2.2/OlivePace_0.2.2_aarch64.dmg) · [How to set it up](desktop/mac/README.md#install-it)
+
+The installer has no server inside. On first start it asks for the URL and publishable key of your own Supabase project.
 
 ## What you can do
 
